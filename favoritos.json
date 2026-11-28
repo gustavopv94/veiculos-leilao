@@ -65,7 +65,7 @@
  },
  "vip:371350": {
   "criado_em": "2026-11-28T16:58:10",
-  "lembrar": false,
+  "lembrar": true,
   "antecedencia_min": 60,
   "nota": "",
   "titulo": "RENAULT SANDERO RS20MT 2021/2022",
