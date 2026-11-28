@@ -62,5 +62,21 @@
   "preco_ref": 19300,
   "data_encerramento": "30/11/2026 14:00",
   "data_ref": "2026-11-30T14:00:00"
+ },
+ "vip:371350": {
+  "criado_em": "2026-11-28T16:58:10",
+  "lembrar": false,
+  "antecedencia_min": 60,
+  "nota": "",
+  "titulo": "RENAULT SANDERO RS20MT 2021/2022",
+  "link": "https://www.vipleiloes.com.br/evento/anuncio/renault-sandero-rs20mt-371350",
+  "foto": "https://armazupvipleiloesprd.blob.core.windows.net/uploads/c391e43a-3dd1-4a73-82aa-87d35c48e2e2.jpg",
+  "fonte": "VIP Leilões",
+  "condicao": "Conservado",
+  "uf": "PR",
+  "cidade": "Curitiba",
+  "preco_ref": 16000,
+  "data_encerramento": "30/11/2026 14:00",
+  "data_ref": "2026-11-30T14:00:00"
  }
 }
