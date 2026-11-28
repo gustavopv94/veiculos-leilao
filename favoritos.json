@@ -1,7 +1,7 @@
 {
  "vip:368842": {
   "criado_em": "2026-11-27T18:59:23",
-  "lembrar": false,
+  "lembrar": true,
   "antecedencia_min": 60,
   "nota": "Lance máx. R$ 32.395 (FIPE R$ 58.236, 70%, leiloeiro 5%, taxas R$ 6.750)",
   "titulo": "RENAULT KWID INTENS 2 2024/2025",
@@ -11,7 +11,7 @@
   "condicao": "Conservado",
   "uf": "PA",
   "cidade": "Marabá",
-  "preco_ref": 12600,
+  "preco_ref": 18600,
   "data_encerramento": "30/11/2026 14:00",
   "data_ref": "2026-11-30T14:00:00"
  },
