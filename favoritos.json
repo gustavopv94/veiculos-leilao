@@ -49,7 +49,7 @@
  },
  "vip:369912": {
   "criado_em": "2026-11-28T13:07:11",
-  "lembrar": false,
+  "lembrar": true,
   "antecedencia_min": 60,
   "nota": "Lance máx. R$ 24.997 (FIPE R$ 44.796, 70%, leiloeiro 5%, taxas R$ 5.110)",
   "titulo": "VOLKSWAGEN GOL 1.0 FLEX 12V 5P 2020/2021",
