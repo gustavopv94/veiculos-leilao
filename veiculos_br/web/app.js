@@ -82,8 +82,11 @@ function ligar() {
   $("#abCalc").addEventListener("click", () => $("#btnCalc").click());
   $("#abCfg").addEventListener("click", () => $("#btnCfg").click());
   $("#btnBusca").addEventListener("click", () => { window.scrollTo({ top: 0, behavior: "smooth" }); $("#q").focus({ preventScroll: true }); });
-  $("#m-fechar").addEventListener("click", () => { $("#modal").close(); });
-  $("#modal").addEventListener("close", () => { if (estado.fav === "1") recarregar(); });
+  $("#modal").addEventListener("close", () => {
+    devolverCalc();
+    if (new URLSearchParams(location.search).has("lote")) gravarURL();
+    if (estado.fav === "1") recarregar();
+  });
   $("#btnFav").addEventListener("click", () => { estado.fav = estado.fav === "1" ? "" : "1"; muda(); });
   $("#btnCfg").addEventListener("click", abrirConfig);
   $("#cfg-fechar").addEventListener("click", () => $("#cfg").close());
@@ -196,7 +199,6 @@ function cartao(l) {
   const loc = [l.cidade, l.uf].filter(Boolean).join("/");
   const precoRot = l.lance_atual ? "Lance atual" : l.preco_ref ? "Lance inicial / mínimo" : "";
   const quando = l.data_encerramento || l.status || "";
-  const ic = n => `<svg class="ic"><use href="#i-${n}"/></svg>`;
   return `<article class="card${l.ativo === 0 ? " inativo" : ""}" data-id="${esc(l.id)}">
     <div class="foto"><button class="fav-btn${l.fav ? " on" : ""}" data-fav="${esc(l.id)}" title="${l.fav ? "Remover dos favoritos" : "Salvar nos favoritos"}">${l.fav ? "♥" : "♡"}</button>
       ${l.lembrar ? `<span class="sino" title="Lembrete ${esc(rotuloAnt(l.antecedencia_min))} antes">🔔</span>` : ""}${l.foto ? `<img loading="lazy" src="${esc(l.foto)}" alt="" onerror="this.remove()">` : ""}<div class="sem">sem foto</div>
@@ -255,58 +257,150 @@ function recarregar() {
 }
 
 // ---------------------------------------------------------------- detalhe
+const ic = n => `<svg class="ic"><use href="#i-${n}"/></svg>`;
+const mqPC = matchMedia("(min-width: 901px)");
+const quandoTx = d => String(d || "").replace(/^(\d{2}\/\d{2}\/\d{4}) (\d{1,2}:\d{2}).*$/, "$1 às $2");
+const capital = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+let detPre = null;
+
+function kv(pares) {
+  return pares.filter(([, v]) => v || v === 0).map(([k, v, html]) =>
+    `<div class="d-kv"><span>${esc(k)}</span><span>${html ? v : esc(v)}</span></div>`).join("");
+}
+function cartaoDet(id, icone, titulo, corpo, aberto, extra = "") {
+  return `<details class="d-card ${extra}" id="${id}"${aberto ? " open" : ""}>
+    <summary>${ic(icone)}<span>${titulo}</span>${ic("baixo")}</summary><div class="d-card-corpo">${corpo}</div></details>`;
+}
+
 async function abrirLote(id) {
-  const l = await (await fetch("/api/lotes/" + encodeURIComponent(id))).json();
-  $("#m-titulo").textContent = l.titulo;
-  const linha = (k, v) => v || v === 0 ? `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>` : "";
+  const r = await fetch("/api/lotes/" + encodeURIComponent(id));
+  const l = r.ok ? await r.json() : null;
+  if (!l || !l.id) { toast("✘ Veículo não encontrado (pode ter saído do site do leilão)."); return; }
+  const pc = mqPC.matches;
+  const det = l.detalhes || {};
+  const loteN = Object.entries(det).find(([k]) => /^lote\s*n/i.test(k))?.[1];
   const ano = [l.ano_fab, l.ano_modelo].filter(Boolean).join("/");
-  const principal = [
+  const local = [l.cidade, l.uf].filter(Boolean).join("/");
+  const fotos = (l.fotos && l.fotos.length) ? l.fotos : (l.foto ? [l.foto] : []);
+  const valor = l.lance_atual || l.preco_ref;
+  const valorRot = l.lance_atual ? "Lance atual" : l.valor_minimo ? "Lance inicial / mínimo" : "Preço de referência";
+
+  const tags = [
+    loteN && `<span class="d-tag forte">Lote: ${esc(loteN)}</span>`,
+    l.fonte && `<span class="d-tag">Fonte: ${esc(l.fonte)}</span>`,
+    l.data_encerramento && `<span class="d-tag">${ic("cal")}Leilão: ${esc(quandoTx(l.data_encerramento))}</span>`,
+    l.ativo === 0 && `<span class="d-tag alerta">Saiu do site do leilão</span>`,
+  ].filter(Boolean).join("");
+  const chipsMob = [l.tipo, l.marca, l.combustivel, l.cor].filter(Boolean).map(t => `<span class="d-chip">${esc(t)}</span>`).join("");
+
+  const galeria = fotos.length ? `
+    <div class="d-galeria${fotos.length < 2 ? " uma" : ""}">
+      <div class="d-foto">
+        <div class="d-trilho" id="d-trilho">${fotos.map((u, i) => `<div class="d-slide"><img src="${esc(u)}" alt="Foto ${i + 1}" ${i ? 'loading="lazy"' : ""} onerror="this.parentNode.classList.add('quebrada')"></div>`).join("")}</div>
+        ${fotos.length > 1 ? `<button class="d-seta esq" data-passo="-1" aria-label="Foto anterior">${ic("esq")}</button>
+        <button class="d-seta dir" data-passo="1" aria-label="Próxima foto">${ic("dir")}</button>` : ""}
+        <a class="d-expandir" id="d-expandir" href="${esc(fotos[0])}" target="_blank" rel="noopener" title="Abrir foto em tamanho real">${ic("expandir")}</a>
+        <span class="d-cont" id="d-cont">1 / ${fotos.length}</span>
+      </div>
+      ${fotos.length > 1 ? `<div class="d-thumbs"><div class="d-thumbs-in" id="d-thumbs">${fotos.map((u, i) =>
+        `<button class="d-thumb${i ? "" : " on"}" data-i="${i}" aria-label="Foto ${i + 1}"><img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()"></button>`).join("")}</div></div>` : ""}
+    </div>` : `<div class="d-galeria uma"><div class="d-foto"><div class="d-semfoto">${ic("carro")}<span>sem foto</span></div></div></div>`;
+
+  const veiculo = kv([
     ["Condição", l.condicao], ["Marca", l.marca], ["Modelo", l.modelo], ["Ano fab./modelo", ano],
     ["Quilometragem", l.km != null ? num(l.km) + " km" : "não informada"], ["Combustível", l.combustivel], ["Câmbio", l.cambio],
     ["Cor", l.cor], ["Final da placa", l.final_placa], ["Tipo", l.tipo], ["Origem", l.origem],
-    ["Local", [l.cidade, l.uf].filter(Boolean).join("/")], ["Endereço", l.endereco],
-  ];
-  const leilao = [
+    ["Local", local], ["Endereço", l.endereco],
+  ]);
+  const pracas = (l.pracas || []).map(p => [p.nome, [p.data, p.valor ? brl(p.valor) : ""].filter(Boolean).join(" — ")]);
+  const leilao = kv([
     ["Preço de referência", brl(l.preco_ref)], ["Lance atual", brl(l.lance_atual)], ["Lance inicial / mínimo", brl(l.valor_minimo)],
-    ["Avaliação / valor de mercado", brl(l.valor_avaliacao)], ["Desconto", l.desconto ? l.desconto + "%" : ""],
-    ["Data do leilão", l.data_encerramento], ["Situação", l.status], ["Modalidade", l.modalidade_original || l.modalidade],
-    ["Comitente", l.comitente], ["Leiloeiro", l.leiloeiro], ["Fonte", l.fonte],
-  ];
-  const pracas = (l.pracas || []).map(p => linha(p.nome, [p.data, p.valor ? brl(p.valor) : ""].filter(Boolean).join(" — "))).join("");
-  const det = Object.entries(l.detalhes || {}).map(([k, v]) => linha(k, v)).join("");
-  const fotos = (l.fotos || []).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(u)}" alt="" onerror="this.parentNode.remove()"></a>`).join("");
-  const docs = (l.documentos || []).map(d => `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">📄 ${esc(d.nome)}</a>`).join("");
+    ["Avaliação / mercado", brl(l.valor_avaliacao)], ["Desconto", l.desconto ? l.desconto + "%" : ""],
+    ["Data do leilão", l.data_encerramento],
+    ["Situação", l.status && `<span class="d-status">${esc(capital(l.status))}</span>`, true],
+    ["Modalidade", l.modalidade_original || l.modalidade], ["Comitente", l.comitente], ["Leiloeiro", l.leiloeiro], ["Fonte", l.fonte],
+    ...pracas,
+  ]);
+  const detFonte = kv(Object.entries(det).map(([k, v]) => [k, v && typeof v === "object" ? JSON.stringify(v) : v]));
+  const docs = (l.documentos || []).map(d => `<a class="btn-sec" href="${esc(d.url)}" target="_blank" rel="noopener">${ic("nota")} ${esc(d.nome)}</a>`).join("");
+  const antOpts = ANTECEDENCIAS.map(m => `<option value="${m}"${l.lembrar && l.antecedencia_min === m ? " selected" : ""}>${rotuloAnt(m)} antes</option>`).join("");
+
   $("#m-corpo").innerHTML = `
-    ${fotos ? `<div class="galeria">${fotos}</div>` : ""}
-    <div class="m-acoes">${badge(l.condicao)}
-      <a class="btn prim" href="${esc(l.link)}" target="_blank" rel="noopener">Abrir no site do leilão ↗</a>${docs}</div>
-    <div class="lembrete-box" id="lb">
-      <button class="btn" id="lb-fav">${l.fav ? "♥ Nos favoritos" : "♡ Salvar nos favoritos"}</button>
-      <label>🔔 Lembrar
-        <select id="lb-ant">
-          <option value="0">não lembrar</option>
-          ${ANTECEDENCIAS.map(m => `<option value="${m}"${l.lembrar && l.antecedencia_min === m ? " selected" : ""}>${rotuloAnt(m)} antes</option>`).join("")}
-        </select></label>
-      <input id="lb-nota" type="text" maxlength="500" placeholder="anotação (ex.: lance máx. R$ 20 mil)" value="${esc(l.nota || "")}">
-      <button class="btn" id="lb-calc">🧮 Calcular lance máximo</button>
-      <span id="lb-msg" class="aviso">${l.data_ref ? "" : "sem data de leilão ainda — o lembrete vale quando a data aparecer numa próxima coleta"}</span>
-    </div>
-    <div class="m-grid">
-      <div><h3>Veículo</h3><table>${principal.map(([k, v]) => linha(k, v)).join("")}</table></div>
-      <div><h3>Leilão</h3><table>${leilao.map(([k, v]) => linha(k, v)).join("")}${pracas}</table></div>
-    </div>
-    ${det ? `<h3>Todos os detalhes da fonte</h3><div class="m-grid"><div style="grid-column:1/-1"><table>${det}</table></div></div>` : ""}
-    ${l.descricao ? `<h3>Descrição</h3><div class="m-desc">${esc(l.descricao)}</div>` : ""}
-    <p class="aviso">Dados copiados de ${esc(l.fonte)} em ${esc((l.visto_em || "").replace("T", " "))}. Confira sempre o edital e a página oficial antes de dar lance.</p>`;
-  $("#modal").showModal();
-  $("#modal").scrollTop = 0;
+    <header class="d-cab">
+      <button class="d-voltar mob" data-fechar aria-label="Voltar">${ic("voltar")}</button>
+      <div class="d-cab-tit">
+        <h2 class="pc" title="${esc(l.titulo)}">${esc(l.titulo)}</h2>
+        <h2 class="mob">Detalhes do veículo</h2>
+        ${tags ? `<div class="d-tags pc">${tags}</div>` : ""}
+      </div>
+      <div class="d-cab-acoes pc">
+        <button class="btn-sec" data-dfav>${ic("estrela")}<span data-rot="Salvo|Salvar">Salvar</span></button>
+        <button class="btn-sec" data-compart>${ic("compartilhar")}<span>Compartilhar</span></button>
+        <button class="d-x" data-fechar aria-label="Fechar">${ic("x")}</button>
+      </div>
+    </header>
+    <div class="d-grid">
+      <div class="d-esq">
+        ${galeria}
+        <div class="d-resumo mob">
+          <div class="d-tit-mob"><h1>${esc(l.titulo)}</h1><button class="d-coracao" data-dfav aria-label="Favorito">${ic("coracao2")}</button></div>
+          ${chipsMob ? `<div class="d-chips">${chipsMob}</div>` : ""}
+          <div class="d-preco">
+            <div><small>${valorRot}</small><b>${valor ? brl(valor) : `<span class="sem-preco">não informado</span>`}</b></div>
+            ${l.data_encerramento || l.status ? `<div><small>Encerramento</small><span>${ic("cal")}${esc(l.data_encerramento || l.status)}</span></div>` : ""}
+          </div>
+        </div>
+        <div class="d-acoes">
+          <a class="btn-prim d-abrir" href="${esc(l.link)}" target="_blank" rel="noopener"><span class="pc">${ic("externo")}</span><span class="mob">${ic("martelo")}</span>
+            Abrir no site do leilão <span class="mob">${ic("externo")}</span></a>
+          <div class="d-acoes-sec">
+            <button class="d-ac" data-dfav>${ic("estrela")}<span class="pc" data-rot="Nos favoritos|Salvar nos favoritos">Salvar nos favoritos</span><span class="mob">Favorito</span></button>
+            <button class="d-ac${l.lembrar ? " on" : ""}" id="d-bt-lembrar">${ic("sino")}<span>Lembrar</span></button>
+            <button class="d-ac${l.nota ? " on" : ""}" id="d-bt-nota">${ic("lapis")}<span class="pc">${l.nota ? "Anotação" : "Adicionar anotação"}</span><span class="mob">Anotação</span></button>
+            <button class="d-ac mob" id="d-bt-calc">${ic("calc")}<span>Calcular</span></button>
+          </div>
+        </div>
+        <div class="d-painel" id="d-p-lembrar" ${l.lembrar ? "" : "hidden"}>
+          <label>${ic("sino")} Lembrar do leilão
+            <select id="lb-ant"><option value="0">não lembrar</option>${antOpts}</select></label>
+        </div>
+        <div class="d-painel" id="d-p-nota" ${l.nota ? "" : "hidden"}>
+          <textarea id="lb-nota" maxlength="500" rows="2" placeholder="anotação (ex.: lance máx. R$ 20 mil, ver pneus)">${esc(l.nota || "")}</textarea>
+        </div>
+        <div id="lb-msg" class="aviso d-msg">${l.data_ref ? "" : "Sem data de leilão ainda — o lembrete vale quando a data aparecer numa próxima coleta."}</div>
+        <div class="d-cards">
+          ${cartaoDet("d-c-veiculo", "carro", `<span class="pc">Veículo</span><span class="mob">Dados do veículo</span>`, veiculo, true)}
+          ${cartaoDet("d-c-leilao", "martelo", `<span class="pc">Leilão</span><span class="mob">Dados do leilão</span>`, leilao, pc)}
+        </div>
+        ${detFonte ? cartaoDet("d-c-fonte", "nota", "Todos os detalhes da fonte", `<div class="d-kv2">${detFonte}</div>`, pc, "largo") : ""}
+        ${l.descricao ? cartaoDet("d-c-desc", "nota", "Descrição", `<div class="m-desc">${esc(l.descricao)}</div>`, false, "largo") : ""}
+        ${docs ? `<div class="d-docs">${docs}</div>` : ""}
+        <p class="aviso d-rodape">Dados copiados de ${esc(l.fonte)} em ${esc((l.visto_em || "").replace("T", " "))}. Confira sempre o edital e a página oficial antes de dar lance.</p>
+      </div>
+      <aside class="d-dir pc" id="d-calc"></aside>
+    </div>`;
+
+  const m = $("#modal");
+  if (!m.open) m.showModal();
+  m.focus({ preventScroll: true });  // sem anel de foco no primeiro botão
+  m.scrollTop = 0;
+  ligarGaleria(fotos);
+
   let fav = !!l.fav;
+  const pintarFav = () => m.querySelectorAll("[data-dfav]").forEach(b => {
+    b.classList.toggle("on", fav);
+    b.title = fav ? "Remover dos favoritos" : "Salvar nos favoritos";
+    const rot = b.querySelector("[data-rot]");
+    if (rot) rot.textContent = rot.dataset.rot.split("|")[fav ? 0 : 1];
+  });
+  pintarFav();
   const salvar = async (msg) => {
     const ant = +$("#lb-ant").value;
     if (ant && !fav) fav = true;  // lembrete implica favorito
+    pintarFav();
     const res = await favoritar(l.id, fav, { lembrar: ant > 0, antecedencia_min: ant || 60, nota: $("#lb-nota").value });
-    $("#lb-fav").textContent = fav ? "♥ Nos favoritos" : "♡ Salvar nos favoritos";
     if (!fav) $("#lb-ant").value = "0";
+    $("#d-bt-lembrar").classList.toggle("on", fav && +$("#lb-ant").value > 0);
     $("#lb-msg").textContent = msg || (fav ? (ant ? `✔ lembrete ${rotuloAnt(ant)} antes do leilão` : "✔ salvo nos favoritos") : "removido dos favoritos");
     const c = document.querySelector(`.card[data-id="${CSS.escape(l.id)}"] .fav-btn`);
     if (c) { c.classList.toggle("on", fav); c.textContent = fav ? "♥" : "♡"; }
@@ -315,22 +409,92 @@ async function abrirLote(id) {
     else if (cfg.estatico && !cfg.token) $("#lb-msg").insertAdjacentHTML("beforeend", ` · salvo só neste navegador${ant ? " — o lembrete NÃO será enviado" : ""}. <a href="#" id="lb-cfg">Configurar o token</a> para sincronizar e receber lembretes`);
     else if (cfg.estatico && ant && ant < 180) $("#lb-msg").textContent += " · o GitHub pode atrasar até ~1 h; prefira 3 h ou mais";
     else if (cfg.estatico && ant) $("#lb-msg").textContent += " · um e-mail de confirmação chega em alguns minutos";
-    else if (ant && !cfg.algum_celular) $("#lb-msg").textContent += " · configure o e-mail no 🔔 do topo";
+    else if (ant && !cfg.algum_celular) $("#lb-msg").textContent += " · configure o e-mail em Lembretes, no topo";
     $("#lb-cfg")?.addEventListener("click", e => { e.preventDefault(); abrirConfig(); });
   };
-  $("#lb-fav").addEventListener("click", () => { fav = !fav; salvar(); });
-  $("#lb-calc").addEventListener("click", () => abrirCalc({
-    titulo: l.titulo, lance: l.lance_atual || l.preco_ref || l.valor_minimo, tipo: l.tipo, marca: l.marca, modelo: l.modelo,
-    ano: l.ano_modelo || l.ano_fab,
+  m.querySelectorAll("[data-dfav]").forEach(b => b.addEventListener("click", () => { fav = !fav; salvar(); }));
+  m.querySelectorAll("[data-fechar]").forEach(b => b.addEventListener("click", () => m.close()));
+  m.querySelector("[data-compart]").addEventListener("click", e => compartilhar(l, e.currentTarget));
+  const painel = (bt, p, foco) => $(bt).addEventListener("click", () => {
+    const abrir = $(p).hidden;
+    $(p).hidden = !abrir;
+    if (abrir) $(foco).focus();
+  });
+  painel("#d-bt-lembrar", "#d-p-lembrar", "#lb-ant");
+  painel("#d-bt-nota", "#d-p-nota", "#lb-nota");
+
+  detPre = {
+    id: l.id, titulo: l.titulo, fonte: l.fonte, foto: fotos[0], lance: l.lance_atual || l.preco_ref || l.valor_minimo,
+    tipo: l.tipo, marca: l.marca, modelo: l.modelo, ano: l.ano_modelo || l.ano_fab,
     salvarNota: async (txt) => {
       const atual = $("#lb-nota").value.split(" | ").filter(p => p && !p.startsWith("Lance máx.")).join(" | ");
       $("#lb-nota").value = (txt + (atual ? " | " + atual : "")).slice(0, 500);
+      $("#d-p-nota").hidden = false;
+      $("#d-bt-nota").classList.add("on");
       fav = true;
       await salvar("✔ lance máximo salvo na anotação");
-    } }));
+    },
+  };
+  $("#d-bt-calc").addEventListener("click", () => abrirCalc(detPre));
+  if (pc) abrirCalc(detPre, $("#d-calc"));
   $("#lb-ant").addEventListener("change", () => salvar());
   let tNota;
-  $("#lb-nota").addEventListener("input", () => { clearTimeout(tNota); tNota = setTimeout(() => { if (fav) salvar("✔ anotação salva"); }, 600); });
+  $("#lb-nota").addEventListener("input", () => {
+    $("#d-bt-nota").classList.toggle("on", !!$("#lb-nota").value.trim());
+    clearTimeout(tNota);
+    tNota = setTimeout(() => { if (fav || $("#lb-nota").value.trim()) { fav = true; salvar("✔ anotação salva"); } }, 700);
+  });
+}
+
+function ligarGaleria(fotos) {
+  const tr = $("#d-trilho");
+  if (!tr) return;
+  const thumbs = $("#d-thumbs");
+  let atual = 0;
+  const ir = (i, suave = true) => tr.scrollTo({ left: Math.max(0, Math.min(fotos.length - 1, i)) * tr.clientWidth, behavior: suave ? "smooth" : "auto" });
+  const marcar = () => {
+    const i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
+    if (i === atual && $("#d-cont").dataset.i === String(i)) return;
+    atual = i;
+    $("#d-cont").dataset.i = i;
+    $("#d-cont").textContent = `${i + 1} / ${fotos.length}`;
+    $("#d-expandir").href = fotos[i];
+    if (!thumbs) return;
+    thumbs.querySelectorAll(".d-thumb").forEach((t, k) => t.classList.toggle("on", k === i));
+    const t = thumbs.children[i];
+    if (!t) return;
+    if (thumbs.scrollHeight > thumbs.clientHeight + 2) {  // coluna vertical (PC)
+      if (t.offsetTop < thumbs.scrollTop || t.offsetTop + t.offsetHeight > thumbs.scrollTop + thumbs.clientHeight)
+        thumbs.scrollTo({ top: t.offsetTop - (thumbs.clientHeight - t.offsetHeight) / 2, behavior: "smooth" });
+    } else if (t.offsetLeft < thumbs.scrollLeft || t.offsetLeft + t.offsetWidth > thumbs.scrollLeft + thumbs.clientWidth)
+      thumbs.scrollTo({ left: t.offsetLeft - (thumbs.clientWidth - t.offsetWidth) / 2, behavior: "smooth" });
+  };
+  let raf;
+  tr.addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(marcar); }, { passive: true });
+  $("#modal").querySelectorAll(".d-seta").forEach(b => b.addEventListener("click", () => {
+    const n = atual + +b.dataset.passo;
+    const volta = n < 0 || n >= fotos.length;  // do fim para o começo (e vice-versa) sem animar por todas as fotos
+    ir(n < 0 ? fotos.length - 1 : n >= fotos.length ? 0 : n, !volta);
+  }));
+  thumbs?.addEventListener("click", e => { const b = e.target.closest(".d-thumb"); if (b) ir(+b.dataset.i); });
+  tr.tabIndex = 0;
+  tr.addEventListener("keydown", e => {
+    if (e.key === "ArrowRight") { e.preventDefault(); ir(atual + 1); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); ir(atual - 1); }
+  });
+  new ResizeObserver(() => ir(atual, false)).observe(tr);  // mantém a foto atual ao redimensionar
+}
+
+async function compartilhar(l, bt) {
+  const url = location.origin + location.pathname + "?lote=" + encodeURIComponent(l.id);
+  if (navigator.share && !mqPC.matches) {
+    try { await navigator.share({ title: l.titulo, url }); } catch (e) { /* cancelado */ }
+    return;
+  }
+  const rot = bt.querySelector("span");
+  try { await navigator.clipboard.writeText(url); rot.textContent = "Link copiado!"; }
+  catch (e) { rot.textContent = "Não copiou"; }
+  setTimeout(() => { rot.textContent = "Compartilhar"; }, 2200);
 }
 
 // ---------------------------------------------------------------- favoritos / lembretes
@@ -457,26 +621,33 @@ function calcular() {
 function calcRender() {
   const r = calcular();
   calcCtx.ultimo = r;
-  const linha = (k, v, cls = "") => `<div class="linha"><span>${k}</span><b class="${cls}">${v}</b></div>`;
+  const linha = (k, v, cls = "") => `<div class="linha${cls === "total" ? " total" : ""}"><span>${k}</span><b class="${cls}">${v}</b></div>`;
   let h = "";
-  if (r.fipe) {
-    h += `<div>Lance máximo</div><div class="grande">${brl2(r.max)}</div>`;
-    h += linha(`Teto do custo total (${fmtNum(r.pct)}% da FIPE)`, brl2(r.teto));
-    h += linha("Taxas fixas", brl2(r.taxas));
-    h += linha(`Comissão do leiloeiro no lance máximo (${fmtNum(r.com)}%)`, brl2(r.max * r.com / 100));
-    if (r.max === 0) h += `<div class="ruim">As taxas fixas já passam do teto: não compensa com esses números.</div>`;
-  } else h += `<div class="aviso">Informe o valor FIPE para calcular o lance máximo.</div>`;
   if (r.lance != null) {
-    h += `<div style="margin-top:6px"><b>Com lance de ${brl2(r.lance)}</b></div>`;
+    h += `<div class="res-bloco"><div class="res-sub">Com lance de ${brl2(r.lance)}</div>`;
+    h += linha("Lance informado", brl2(r.lance));
     h += linha(`Comissão (${fmtNum(r.com)}%)`, brl2(r.comissao));
-    h += linha("Custo total (lance + comissão + taxas)", brl2(r.custo));
+    if (r.taxas) h += linha("Taxas e custos fixos", brl2(r.taxas));
+    h += linha("Custo total <small>(lance + comissão + taxas)</small>", brl2(r.custo), "total");
     if (r.fipe) {
       const ok = r.lance <= r.max;
       h += linha("Custo em % da FIPE", fmtNum(Math.round(r.pctFipe * 10) / 10) + "%", ok ? "ok" : "ruim");
-      h += linha(ok ? "Folga até o lance máximo" : "Passou do lance máximo em", brl2(Math.abs(r.max - r.lance)), ok ? "ok" : "ruim");
       h += linha("Economia vs. FIPE", brl2(r.fipe - r.custo), r.fipe - r.custo >= 0 ? "ok" : "ruim");
     }
+    h += `</div>`;
   }
+  if (r.fipe) {
+    h += `<div class="res-bloco res-max" id="calc-max"><div class="res-sub">Lance máximo <small>(custo total até ${fmtNum(r.pct)}% da FIPE)</small></div>
+      <div class="grande">${brl2(r.max)}</div>`;
+    h += linha("Teto do custo total", brl2(r.teto));
+    h += linha(`Comissão no lance máximo (${fmtNum(r.com)}%)`, brl2(r.max * r.com / 100));
+    if (r.lance != null) {
+      const ok = r.lance <= r.max;
+      h += linha(ok ? "Folga até o lance máximo" : "Passou do lance máximo em", brl2(Math.abs(r.max - r.lance)), ok ? "ok" : "ruim");
+    }
+    if (r.max === 0) h += `<div class="ruim">As taxas fixas já passam do teto: não compensa com esses números.</div>`;
+    h += `</div>`;
+  } else h += `<div class="aviso">Informe o valor FIPE para ver o lance máximo.</div>`;
   $("#calc-res").innerHTML = h;
   $("#calc-nota").hidden = !(calcCtx.salvarNota && r.max != null);
 }
@@ -547,9 +718,15 @@ async function fipeValor() {
   } catch (e) { $("#fp-msg").textContent = "✘ " + e.message; }
 }
 
-function abrirCalc(pre = {}) {
+// A calculadora mora no <dialog id="calc">; no PC ela é emprestada para a coluna direita do detalhe.
+function devolverCalc() {
+  const c = $(".calc-corpo");
+  if (c.parentNode !== $("#calc")) $("#calc").append(c);
+  c.classList.remove("embutida");
+}
+function abrirCalc(pre = {}, alvo = null) {
   const pref = calcPref();
-  calcCtx = { salvarNota: pre.salvarNota || null };
+  calcCtx = { id: pre.id || null, salvarNota: pre.salvarNota || null };
   fipeDica = { marca: pre.marca || "", ano: pre.ano || "" };
   $("#c-pct").value = fmtNum(pref.pct);
   $("#c-com").value = fmtNum(pref.com);
@@ -558,16 +735,37 @@ function abrirCalc(pre = {}) {
   $("#c-fipe").value = "";
   $("#fp-filtro").value = pre.modelo ? String(pre.modelo).split(/\s+/)[0] : "";
   $("#calc-veiculo").hidden = !pre.titulo;
-  $("#calc-veiculo").textContent = pre.titulo ? `Veículo: ${pre.titulo}` : "";
+  $("#calc-veiculo").innerHTML = pre.titulo ? `${pre.foto ? `<img src="${esc(pre.foto)}" alt="" onerror="this.remove()">` : ""}
+    <div><b>${esc(pre.titulo)}</b>${pre.fonte ? `<small>${esc(pre.fonte)}</small>` : ""}</div>` : "";
   $("#calc-msg").textContent = "";
   $("#fp-tipo").value = /moto/i.test(pre.tipo || "") ? "motos" : /caminh/i.test(pre.tipo || "") ? "caminhoes" : "carros";
   calcRender();
-  $("#calc").showModal();
+  const c = $(".calc-corpo");
+  if (alvo) { alvo.append(c); c.classList.add("embutida"); }
+  else { devolverCalc(); $("#calc").showModal(); $("#calc").focus({ preventScroll: true }); $("#calc").scrollTop = 0; }
   fipeMarcas();
 }
 function ligarCalc() {
   $("#btnCalc").addEventListener("click", () => abrirCalc());
-  $("#calc-fechar").addEventListener("click", () => $("#calc").close());
+  document.querySelectorAll(".calc-fechar").forEach(b => b.addEventListener("click", () => $("#calc").close()));
+  $("#calc-calcular").addEventListener("click", () => {
+    calcRender();
+    if (!lerNum($("#c-fipe").value)) {
+      $("#fp-msg").textContent = "Escolha o veículo na Tabela FIPE ou digite o valor FIPE.";
+      $("#c-fipe").focus();
+      return;
+    }
+    const alvo = $("#calc-max");
+    alvo.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    alvo.classList.remove("piscar"); void alvo.offsetWidth; alvo.classList.add("piscar");
+  });
+  mqPC.addEventListener("change", () => {  // janela redimensionada com o detalhe aberto
+    if (!$("#modal").open || !detPre) return;
+    if (mqPC.matches && !$("#calc").open) {
+      if (calcCtx.id === detPre.id) { $("#d-calc").append($(".calc-corpo")); $(".calc-corpo").classList.add("embutida"); }
+      else abrirCalc(detPre, $("#d-calc"));
+    } else if (!mqPC.matches) devolverCalc();
+  });
   $("#calc").addEventListener("click", e => { if (e.target === $("#calc")) $("#calc").close(); });
   $("#fp-tipo").addEventListener("change", () => { fipeDica = {}; fipeMarcas(); });
   $("#fp-marca").addEventListener("change", fipeCarregarModelos);
@@ -626,4 +824,6 @@ ligar();
 ligarCalc();
 status();
 recarregar();
+const loteURL = new URLSearchParams(location.search).get("lote");
+if (loteURL) abrirLote(loteURL);
 })();
