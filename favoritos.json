@@ -46,5 +46,21 @@
   "preco_ref": 21450,
   "data_encerramento": "30/11/2026 17:00",
   "data_ref": "2026-11-30T17:00:00"
+ },
+ "vip:369912": {
+  "criado_em": "2026-11-28T13:07:11",
+  "lembrar": false,
+  "antecedencia_min": 60,
+  "nota": "Lance máx. R$ 24.997 (FIPE R$ 44.796, 70%, leiloeiro 5%, taxas R$ 5.110)",
+  "titulo": "VOLKSWAGEN GOL 1.0 FLEX 12V 5P 2020/2021",
+  "link": "https://www.vipleiloes.com.br/evento/anuncio/volkswagen-gol-10-flex-12v-5p-369912",
+  "foto": "https://armazupvipleiloesprd.blob.core.windows.net/uploads/adb0ef7c-1947-48c8-b781-7f5a7262f5da.jpg",
+  "fonte": "VIP Leilões",
+  "condicao": "Conservado",
+  "uf": "SC",
+  "cidade": "Ilhota",
+  "preco_ref": 21500,
+  "data_encerramento": "28/11/2026 10:15",
+  "data_ref": "2026-11-28T10:15:00"
  }
 }
