@@ -44,6 +44,7 @@ function sincronizarControles() {
   for (const k of ["q", "modelo", "preco_min", "preco_max", "ano_min", "ano_max", "km_min", "km_max", "dias", "ordem"]) $("#" + k).value = estado[k];
   $("#sem_km").checked = estado.sem_km === "1";
   $("#so_foto").checked = estado.so_foto === "1";
+  if ($("#ordemMob").options.length) $("#ordemMob").value = estado.ordem;
 }
 
 let tDigita;
@@ -55,7 +56,7 @@ function ligar() {
   });
   ["q", "modelo", "preco_min", "preco_max", "ano_min", "ano_max", "km_min", "km_max"].forEach(texto);
   $("#dias").addEventListener("change", e => { estado.dias = e.target.value; muda(); });
-  $("#ordem").addEventListener("change", e => { estado.ordem = e.target.value; muda(); });
+  $("#ordem").addEventListener("change", e => { estado.ordem = e.target.value; $("#ordemMob").value = estado.ordem; muda(); });
   $("#sem_km").addEventListener("change", e => { estado.sem_km = e.target.checked ? "1" : "0"; muda(); });
   $("#so_foto").addEventListener("change", e => { estado.so_foto = e.target.checked ? "1" : ""; muda(); });
   $("#f-uf").addEventListener("change", e => {
@@ -66,8 +67,21 @@ function ligar() {
   $("#f-cidade").addEventListener("change", e => { estado.cidade = e.target.value; muda(); });
   $("#f-marca").addEventListener("change", e => { estado.marca = e.target.value; muda(); });
   $("#limpar").addEventListener("click", () => { history.replaceState(null, "", location.pathname); lerURL(); sincronizarControles(); recarregar(); });
-  $("#abrirFiltros").addEventListener("click", () => $("#filtros").classList.add("aberto"));
-  $("#fecharFiltros").addEventListener("click", () => $("#filtros").classList.remove("aberto"));
+  const painel = (abrir) => { $("#filtros").classList.toggle("aberto", abrir); document.body.classList.toggle("travado", abrir); };
+  $("#abrirFiltros").addEventListener("click", () => painel(true));
+  $("#fecharFiltros").addEventListener("click", () => painel(false));
+  $("#aplicar").addEventListener("click", () => { painel(false); window.scrollTo({ top: 0, behavior: "smooth" }); });
+  $("#ordemMob").innerHTML = $("#ordem").innerHTML;
+  $("#ordemMob").value = estado.ordem;
+  $("#ordemMob").addEventListener("change", e => { estado.ordem = e.target.value; $("#ordem").value = estado.ordem; muda(); });
+  const soVeiculos = () => { if (estado.fav === "1") { estado.fav = ""; muda(); } window.scrollTo({ top: 0, behavior: "smooth" }); };
+  $("#navVeiculos").addEventListener("click", soVeiculos);
+  $("#abVeiculos").addEventListener("click", soVeiculos);
+  $("#abInicio").addEventListener("click", () => { $("#limpar").click(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+  $("#abFav").addEventListener("click", () => $("#btnFav").click());
+  $("#abCalc").addEventListener("click", () => $("#btnCalc").click());
+  $("#abCfg").addEventListener("click", () => $("#btnCfg").click());
+  $("#btnBusca").addEventListener("click", () => { window.scrollTo({ top: 0, behavior: "smooth" }); $("#q").focus({ preventScroll: true }); });
   $("#m-fechar").addEventListener("click", () => { $("#modal").close(); });
   $("#modal").addEventListener("close", () => { if (estado.fav === "1") recarregar(); });
   $("#btnFav").addEventListener("click", () => { estado.fav = estado.fav === "1" ? "" : "1"; muda(); });
@@ -170,26 +184,31 @@ function filtrosAtivos() {
   if (estado.fav === "1") out.push(["fav", "", "♥ só favoritos"]);
   if (estado.so_foto === "1") out.push(["so_foto", "", "só com foto"]);
   if (estado.sem_km === "0") out.push(["sem_km", "", "só com km informado"]);
+  const nf = out.filter(([f]) => f !== "q" && f !== "fav").length;
+  $("#nFiltros").textContent = nf ? `(${nf})` : "";
+  if (["km_min", "km_max", "origem", "combustivel", "cambio", "fonte", "sem_km"].some(k => out.some(([f]) => f === k))) $("#maisFiltros").open = true;
   $("#ativos").innerHTML = out.map(([f, v, t]) => `<button class="chip" data-rm="${f}" data-v="${esc(v)}">${esc(t)} ✕</button>`).join("");
 }
 function badge(c) { return `<span class="cond ${CLASSE_COND[c] || "ni"}">${esc(ROTULO_COND[c] || c || "Não informado")}</span>`; }
 function cartao(l) {
   const ano = l.ano_modelo ? (l.ano_fab && l.ano_fab !== l.ano_modelo ? `${l.ano_fab}/${l.ano_modelo}` : l.ano_modelo) : "";
-  const specs = [ano && `📅 ${ano}`, l.km != null && `🛣️ ${num(l.km)} km`, l.combustivel, l.cambio].filter(Boolean);
+  const specs = [ano, l.combustivel, l.km != null && `${num(l.km)} km`].filter(Boolean);
   const loc = [l.cidade, l.uf].filter(Boolean).join("/");
-  const precoRot = l.lance_atual ? "lance atual" : l.preco_ref ? "lance inicial / mínimo" : "";
-  const quando = l.data_encerramento ? `⏱ ${esc(l.data_encerramento)}` : esc(l.status || "");
+  const precoRot = l.lance_atual ? "Lance atual" : l.preco_ref ? "Lance inicial / mínimo" : "";
+  const quando = l.data_encerramento || l.status || "";
+  const ic = n => `<svg class="ic"><use href="#i-${n}"/></svg>`;
   return `<article class="card${l.ativo === 0 ? " inativo" : ""}" data-id="${esc(l.id)}">
     <div class="foto"><button class="fav-btn${l.fav ? " on" : ""}" data-fav="${esc(l.id)}" title="${l.fav ? "Remover dos favoritos" : "Salvar nos favoritos"}">${l.fav ? "♥" : "♡"}</button>
       ${l.lembrar ? `<span class="sino" title="Lembrete ${esc(rotuloAnt(l.antecedencia_min))} antes">🔔</span>` : ""}${l.foto ? `<img loading="lazy" src="${esc(l.foto)}" alt="" onerror="this.remove()">` : ""}<div class="sem">sem foto</div>
-      <div class="cond-wrap" style="position:absolute;left:8px;top:8px">${badge(l.condicao)}</div></div>
+      <div class="cond-wrap">${badge(l.condicao)}</div></div>
     <div class="corpo">
       <div class="tit" title="${esc(l.titulo)}">${esc(l.titulo)}</div>
-      <div class="specs">${specs.map(esc).join("<span>·</span>")}</div>
-      <div class="preco">${l.preco_ref ? brl(l.preco_ref) : "<span style='color:var(--mut);font-size:14px'>preço não informado</span>"}
-        <small>${precoRot}${l.valor_avaliacao && l.preco_ref ? ` · avaliação ${brl(l.valor_avaliacao)}` : ""}</small></div>
-      <div class="rodape"><span>📍 ${esc(loc || "—")}</span><span>${quando}</span></div>
-      <div class="rodape" style="border:0;padding:0"><span>${esc(l.fonte)}${l.ativo === 0 ? " · saiu do site" : ""}</span><span>${esc(l.tipo || "")}</span></div>
+      ${specs.length ? `<div class="lin">${ic("cal")}<span>${specs.map(esc).join("<i>|</i>")}</span></div>` : ""}
+      <div class="lin">${ic("local")}<span>${esc(loc || "local não informado")}</span></div>
+      ${quando ? `<div class="lin">${ic("relogio")}<span>${esc(quando)}</span></div>` : ""}
+      <div class="preco"><small>${precoRot}</small>${l.preco_ref ? brl(l.preco_ref) : `<span class="sem-preco">preço não informado</span>`}</div>
+      <button class="btn-prim ver" type="button">Ver detalhes</button>
+      <div class="fonte"><span>${esc(l.fonte)}${l.ativo === 0 ? " · saiu do site" : ""}</span><span>${esc(l.tipo || "")}</span></div>
     </div></article>`;
 }
 async function carregarMais() {
@@ -204,23 +223,35 @@ async function carregarMais() {
     total = d.total;
     if (pagina === 1) $("#grade").innerHTML = d.itens.length ? "" : `<div class="vazio">Nenhum veículo com esses filtros.</div>`;
     $("#grade").insertAdjacentHTML("beforeend", d.itens.map(cartao).join(""));
-    $("#resumo").innerHTML = `<b>${num(total)}</b> veículos`;
+    $("#resumo").textContent = num(total);
     pagina++;
-    $("#fim").textContent = (pagina - 1) * POR_PAGINA >= total ? (total ? "fim da lista" : "") : "";
+    const mostrando = Math.min((pagina - 1) * POR_PAGINA, total);
+    $("#fim").textContent = total ? `Mostrando ${num(mostrando)} de ${num(total)} veículos` + (mostrando >= total ? "" : " · role para ver mais") : "";
   } catch (e) {
     $("#fim").textContent = "erro ao carregar: " + e;
   } finally {
     if (g === geracao) carregando = false;
   }
 }
+async function contar24h(g) {  // quantos dos filtrados encerram nas próximas 24 h
+  try {
+    const d = await (await fetch("/api/lotes?" + params({ dias: 1, pagina: 1, por_pagina: 1 }).toString())).json();
+    if (g === geracao) $("#st24").textContent = num(d.total);
+  } catch (e) { /* */ }
+}
 function recarregar() {
-  $("#btnFav").classList.toggle("on", estado.fav === "1");
+  const fav = estado.fav === "1";
+  $("#btnFav").classList.toggle("ativo", fav);
+  $("#navVeiculos").classList.toggle("ativo", !fav);
+  $("#abFav").classList.toggle("ativo", fav);
+  $("#abVeiculos").classList.toggle("ativo", !fav);
   contarFav();
   geracao++;
   pagina = 1; total = 0; carregando = false;
   filtrosAtivos();
   carregarFacetas(geracao);
   carregarMais();
+  contar24h(geracao);
 }
 
 // ---------------------------------------------------------------- detalhe
@@ -575,9 +606,15 @@ async function status() {
   try {
     const s = await (await fetch("/api/status")).json();
     const erros = s.fontes.filter(f => !f.ok).map(f => f.fonte);
-    $("#sub").textContent = s.ultima_coleta
-      ? `${num(s.ativos)} veículos · atualizado em ${new Date(s.ultima_coleta).toLocaleString("pt-BR")}` + (erros.length ? ` · falhou: ${erros.join(", ")}` : "")
-      : "banco vazio — rode: python -m veiculos_br coletar";
+    if (s.ultima_coleta) {
+      const d = new Date(s.ultima_coleta);
+      $("#stAtual").textContent = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+      $("#sub").textContent = `atualizado às ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` +
+        (erros.length ? ` · falhou: ${erros.join(", ")}` : "");
+    } else {
+      $("#stAtual").textContent = "—";
+      $("#sub").textContent = "banco vazio — rode: python -m veiculos_br coletar";
+    }
     if (s.link_publico && ["127.0.0.1", "localhost"].includes(location.hostname))
       $("#sub").insertAdjacentHTML("beforeend", ` · 🌐 <a href="${esc(s.link_publico)}" target="_blank" rel="noopener">${esc(s.link_publico.replace("https://", ""))}</a>`);
     $("#sub").title = s.fontes.map(f => `${f.fonte}: ${f.ok ? f.n + " lotes" : "ERRO " + f.erro}`).join("\n");
