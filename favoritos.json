@@ -126,5 +126,21 @@
   "preco_ref": 16000,
   "data_encerramento": "30/11/2026 10:00",
   "data_ref": "2026-11-30T10:00:00"
+ },
+ "copart:1190314": {
+  "criado_em": "2026-11-29T18:15:19",
+  "lembrar": false,
+  "antecedencia_min": 60,
+  "nota": "",
+  "titulo": "CITROEN C3 AIRCROSS 1.6 16V 2010/2011",
+  "link": "https://www.copart.com.br/lot/1190314",
+  "foto": "https://brimages.copart.com.br/Repository/Fotos/3cb099e5-3aaa-4127-ac54-fe5d86c3c0c8?imageType=full",
+  "fonte": "Copart",
+  "condicao": "Pequena monta",
+  "uf": "SP",
+  "cidade": "Itaquaquecetuba",
+  "preco_ref": 12500,
+  "data_encerramento": "30/11/2026 13:00",
+  "data_ref": "2026-11-30T13:00:00"
  }
 }
