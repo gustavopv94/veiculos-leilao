@@ -81,7 +81,7 @@
  },
  "copart:1180824": {
   "criado_em": "2026-11-29T03:28:35",
-  "lembrar": false,
+  "lembrar": true,
   "antecedencia_min": 60,
   "nota": "",
   "titulo": "PEUGEOT 2008 1.6 16V VVT 2016/2017",
