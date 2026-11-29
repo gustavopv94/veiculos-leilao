@@ -94,5 +94,21 @@
   "preco_ref": 4600,
   "data_encerramento": "30/11/2026 13:00",
   "data_ref": "2026-11-30T13:00:00"
+ },
+ "sodre:2831852": {
+  "criado_em": "2026-11-29T17:44:59",
+  "lembrar": false,
+  "antecedencia_min": 60,
+  "nota": "",
+  "titulo": "SUZUKI - JIMNY 4 ALL 2018/2018",
+  "link": "https://leilao.sodresantoro.com.br/leilao/29249/lote/2831852/",
+  "foto": "https://photos.sodresantoro.com.br/veiculos/29249/2831852/1794507817_C1681658A.JPG",
+  "fonte": "Sodré Santoro",
+  "condicao": "Pequena monta",
+  "uf": "SP",
+  "cidade": "Guarulhos I",
+  "preco_ref": 22000,
+  "data_encerramento": "30/11/2026 12:52",
+  "data_ref": "2026-11-30T12:52:00"
  }
 }
