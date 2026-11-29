@@ -142,5 +142,21 @@
   "preco_ref": 12500,
   "data_encerramento": "30/11/2026 13:00",
   "data_ref": "2026-11-30T13:00:00"
+ },
+ "copart:1148748": {
+  "criado_em": "2026-11-29T20:19:13",
+  "lembrar": false,
+  "antecedencia_min": 60,
+  "nota": "",
+  "titulo": "CITROEN C3 1.5 2013/2014",
+  "link": "https://www.copart.com.br/lot/1148748",
+  "foto": "https://brimages.copart.com.br/Repository/Fotos/89f04321-a42a-4715-8bdc-e429ce9cfb31?imageType=full",
+  "fonte": "Copart",
+  "condicao": "Pequena monta",
+  "uf": "SP",
+  "cidade": "Itaquaquecetuba",
+  "preco_ref": 19900,
+  "data_encerramento": "30/11/2026 13:00",
+  "data_ref": "2026-11-30T13:00:00"
  }
 }
