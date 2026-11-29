@@ -78,5 +78,21 @@
   "preco_ref": 16000,
   "data_encerramento": "30/11/2026 14:00",
   "data_ref": "2026-11-30T14:00:00"
+ },
+ "copart:1180824": {
+  "criado_em": "2026-11-29T03:28:35",
+  "lembrar": false,
+  "antecedencia_min": 60,
+  "nota": "",
+  "titulo": "PEUGEOT 2008 1.6 16V VVT 2016/2017",
+  "link": "https://www.copart.com.br/lot/1180824",
+  "foto": "https://brimages.copart.com.br/Repository/Fotos/c91ecc9b-2fc0-4c2a-8523-70c9aa5f10f2?imageType=full",
+  "fonte": "Copart",
+  "condicao": "Pequena monta",
+  "uf": "SP",
+  "cidade": "Itaquaquecetuba",
+  "preco_ref": 4600,
+  "data_encerramento": "30/11/2026 13:00",
+  "data_ref": "2026-11-30T13:00:00"
  }
 }
