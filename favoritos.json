@@ -145,7 +145,7 @@
  },
  "copart:1148748": {
   "criado_em": "2026-11-29T20:19:13",
-  "lembrar": false,
+  "lembrar": true,
   "antecedencia_min": 60,
   "nota": "",
   "titulo": "CITROEN C3 1.5 2013/2014",
