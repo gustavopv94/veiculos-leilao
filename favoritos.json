@@ -129,7 +129,7 @@
  },
  "copart:1190314": {
   "criado_em": "2026-11-29T18:15:19",
-  "lembrar": false,
+  "lembrar": true,
   "antecedencia_min": 60,
   "nota": "",
   "titulo": "CITROEN C3 AIRCROSS 1.6 16V 2010/2011",
