@@ -110,5 +110,21 @@
   "preco_ref": 22000,
   "data_encerramento": "30/11/2026 12:52",
   "data_ref": "2026-11-30T12:52:00"
+ },
+ "vip:368532": {
+  "criado_em": "2026-11-29T17:49:14",
+  "lembrar": false,
+  "antecedencia_min": 60,
+  "nota": "",
+  "titulo": "RENAULT KWID ZEN 2 2025/2026",
+  "link": "https://www.vipleiloes.com.br/evento/anuncio/renault-kwid-zen-2-368532",
+  "foto": "https://armazupvipleiloesprd.blob.core.windows.net/uploads/27d3d433-a5b6-42e3-bd06-7115b9ab770b.jpg",
+  "fonte": "VIP Leilões",
+  "condicao": "Conservado",
+  "uf": "SP",
+  "cidade": "Valinhos",
+  "preco_ref": 16000,
+  "data_encerramento": "30/11/2026 10:00",
+  "data_ref": "2026-11-30T10:00:00"
  }
 }
