@@ -187,7 +187,11 @@ def cmd_agendar(args) -> int:
 
 
 def cmd_exportar(args) -> int:
-    from .exportar import exportar
+    from .exportar import exportar, site_sem_coleta
+    if args.dados_de:  # só o código do site mudou: reaproveita os dados já publicados
+        meta = site_sem_coleta(args.dados_de, Path(args.saida), args.repo)
+        print(f"Site estático em {Path(args.saida).resolve()} (páginas novas, dados de {meta.get('gerado_em')})")
+        return 0
     meta = exportar(args.banco, Path(args.saida), args.repo)
     print(f"Site estático em {Path(args.saida).resolve()} ({meta['ativos']} veículos)")
     if args.avisar:
@@ -287,6 +291,7 @@ def main(argv=None) -> int:
     ex.add_argument("--saida", default="_site")
     ex.add_argument("--repo", default="", help="dono/repositorio no GitHub (para os favoritos)")
     ex.add_argument("--avisar", action="store_true", help="manda e-mail com o resumo da coleta")
+    ex.add_argument("--dados-de", metavar="URL", help="não lê o banco: baixa os dados do site já publicado (ex.: https://leilaobr.pages.dev)")
     lg = sub.add_parser("lembretes-gh", help="(GitHub Actions) envia lembretes a partir do site publicado")
     lg.add_argument("--lista")
     lg.add_argument("--teste", action="store_true", help="só envia um e-mail de teste")

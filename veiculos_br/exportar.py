@@ -63,6 +63,17 @@ def exportar(caminho_banco, saida: Path, repo: str = "") -> dict:
     meta = {"gerado_em": datetime.now().isoformat(timespec="seconds"), "ativos": len(rows),
             "fontes": st["fontes"], "repo": repo}
     _grava(saida / "dados" / "meta.json", meta)
+    paginas(saida, repo)
+    return meta
+
+
+def paginas(saida: Path, repo: str = "") -> None:
+    """Grava só as páginas (HTML/JS/CSS); os dados ficam em saida/dados."""
+    saida = Path(saida)
+    sb_url, sb_anon = os.environ.get("SUPABASE_URL", "").strip(), os.environ.get("SUPABASE_ANON", "").strip()
+    contas = bool(sb_url and sb_anon)
+    if contas:
+        repo = ""
     # páginas: mesmo front-end do site local + camada que responde a "API" no próprio navegador
     for arq in ("app.js", "estilo.css", "api_local.js", "auth.js"):
         shutil.copy2(WEB / arq, saida / arq)
@@ -84,6 +95,37 @@ def exportar(caminho_banco, saida: Path, repo: str = "") -> dict:
                         + scripts + '<script src="api_local.js"></script>\n<script src="app.js"></script>')
     (saida / "index.html").write_text(html, encoding="utf-8")
     (saida / ".nojekyll").write_text("", encoding="utf-8")
+
+
+def site_sem_coleta(url_site: str, saida: Path, repo: str = "") -> dict:
+    """Atualiza só as páginas: baixa os dados já publicados (lista, meta e os 256 pedaços de detalhe) do site
+    no ar e grava o front-end atual por cima. Usado quando o código do site muda entre uma coleta e outra."""
+    import requests
+    from concurrent.futures import ThreadPoolExecutor
+
+    saida = Path(saida)
+    if saida.exists():
+        shutil.rmtree(saida)
+    (saida / "dados" / "det").mkdir(parents=True)
+    base = url_site.rstrip("/") + "/dados/"
+    ses = requests.Session()
+
+    def baixar(rel: str, obrigatorio: bool = True):
+        r = ses.get(base + rel, timeout=120)
+        if r.status_code == 404 and not obrigatorio:
+            return
+        r.raise_for_status()
+        (saida / "dados" / rel).write_bytes(r.content)
+
+    baixar("lista.json")
+    baixar("meta.json")
+    with ThreadPoolExecutor(8) as ex:  # pedaço sem nenhum lote não existe: 404 é normal
+        list(ex.map(lambda i: baixar(f"det/{i:02x}.json", False), range(256)))
+    meta = json.loads((saida / "dados" / "meta.json").read_text(encoding="utf-8"))
+    lista = json.loads((saida / "dados" / "lista.json").read_text(encoding="utf-8"))
+    if not lista.get("rows"):
+        raise RuntimeError("o site no ar não tem lotes — rode a coleta")
+    paginas(saida, meta.get("repo") or repo)
     return meta
 
 

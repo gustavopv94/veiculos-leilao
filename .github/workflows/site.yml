@@ -1,0 +1,71 @@
+name: Publicar site (sem coleta)
+
+# Quando o código do site muda, publica na hora: reaproveita os dados já no ar (lista e detalhes dos lotes)
+# e troca só as páginas. A coleta continua atualizando os dados segunda e quinta.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "veiculos_br/web/**"
+      - "veiculos_br/exportar.py"
+      - ".github/workflows/site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coleta          # não publica no meio de uma coleta (espera ela terminar)
+  cancel-in-progress: false
+
+env:
+  TZ: America/Sao_Paulo
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Destino da publicação
+        id: destino
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SITE: ${{ vars.SITE_URL }}
+        run: |
+          if [ -z "$CF" ] || [ -z "$SITE" ]; then
+            echo "Sem CLOUDFLARE_API_TOKEN ou variável SITE_URL: o site só é publicado pela coleta."
+            echo "ok=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.destino.outputs.ok == '1'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependências
+        if: steps.destino.outputs.ok == '1'
+        run: pip install -r requirements.txt   # sem o navegador do Playwright: aqui não há coleta
+
+      - name: Gerar o site com os dados já publicados
+        if: steps.destino.outputs.ok == '1'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON: ${{ secrets.SUPABASE_ANON }}
+          SUPABASE_GOOGLE: ${{ vars.SUPABASE_GOOGLE }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          SITE_CONTATO: ${{ vars.SITE_CONTATO }}
+        run: python -m veiculos_br exportar --dados-de "${{ vars.SITE_URL }}" --saida _site --repo "${{ github.repository }}"
+
+      - name: Publicar no Cloudflare Pages
+        if: steps.destino.outputs.ok == '1'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy _site --project-name=${{ vars.CLOUDFLARE_PROJETO || 'leiloes-veiculos' }} --branch=main --commit-dirty=true
