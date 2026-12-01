@@ -105,7 +105,7 @@ parallelum.com.br) ou aceita digitado, e calcula:
 Com um lance informado, mostra comissão, custo total, % da FIPE e a folga até o lance máximo. As % e taxas
 ficam lembradas no navegador; no detalhe do veículo dá para salvar o lance máximo na anotação do favorito.
 
-## Site na internet + coleta semanal
+## Site na internet + coleta automática
 
 ```
 python -m veiculos_br senha SUA_SENHA          # obrigatório: protege o acesso pela internet (usuário: leilao)

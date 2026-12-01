@@ -201,7 +201,7 @@ def cmd_exportar(args) -> int:
             linhas = [f"{'✔' if f['ok'] else '✘'} {f['fonte']}: {f['n'] if f['ok'] else f['erro']}" for f in meta["fontes"]]
             url = os.environ.get("SITE_URL", "").strip() or (
                 f"https://{args.repo.split('/')[0]}.github.io/{args.repo.split('/')[1]}/" if "/" in args.repo else "")
-            L.enviar_email(f"Coleta semanal: {meta['ativos']} veículos", chr(10).join(linhas + ["", url]), cfg)
+            L.enviar_email(f"Coleta diária: {meta['ativos']} veículos", chr(10).join(linhas + ["", url]), cfg)
     return 0
 
 

@@ -1,7 +1,7 @@
 name: Publicar site (sem coleta)
 
 # Quando o código do site muda, publica na hora: reaproveita os dados já no ar (lista e detalhes dos lotes)
-# e troca só as páginas. A coleta continua atualizando os dados segunda e quinta.
+# e troca só as páginas. A coleta continua atualizando os dados todos os dias.
 on:
   push:
     branches: [main]
