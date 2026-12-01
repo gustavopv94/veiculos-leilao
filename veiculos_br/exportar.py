@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import banco
@@ -32,7 +32,10 @@ def exportar(caminho_banco, saida: Path, repo: str = "") -> dict:
         shutil.rmtree(saida)
     (saida / "dados" / "det").mkdir(parents=True)
     con = banco.conectar(caminho_banco)
-    rows = con.execute("SELECT * FROM lotes WHERE ativo=1 ORDER BY id").fetchall()
+    # leilões de dias anteriores não vão para o site (horário de Brasília: o Actions roda em UTC)
+    hoje = datetime.now(timezone(timedelta(hours=-3))).strftime("%Y-%m-%d")
+    rows = con.execute("SELECT * FROM lotes WHERE ativo=1 AND (COALESCE(data_ref,'')='' OR data_ref >= ?) ORDER BY id",
+                       (hoje,)).fetchall()
     lista = [[r[c] for c in CAMPOS_LISTA] for r in rows]
     _grava(saida / "dados" / "lista.json", {"cols": CAMPOS_LISTA, "rows": lista})
     pedacos: dict[str, dict] = {}

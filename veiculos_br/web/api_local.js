@@ -194,7 +194,10 @@ function filtro(p, ignorar = "") {
   const semKm = !["0", "false", ""].includes(f.sem_km ?? "1");
   const agora = new Date().toISOString().slice(0, 19), lim = dias != null ? new Date(Date.now() + dias * 864e5).toISOString().slice(0, 19) : null;
   const soFav = f.fav === "1", soLemb = f.lembrar === "1", soFoto = f.so_foto === "1", comKm = f.com_km === "1";
+  // os dados só mudam na coleta: leilões de dias anteriores são escondidos aqui (exceto nos favoritos)
+  const d = new Date(), hoje = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   return o => {
+    if (!soFav && o.data_ref && o.data_ref < hoje) return false;
     for (const k in multi) if (!multi[k].has(o[k] ?? "")) return false;
     if (soFav && !Favs.dados[o.id]) return false;
     if (soLemb && !(Favs.dados[o.id] && Favs.dados[o.id].lembrar)) return false;

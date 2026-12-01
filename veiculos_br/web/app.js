@@ -40,21 +40,55 @@ function gravarURL() {
 }
 
 // ---------------------------------------------------------------- controles
+function opcoesAno() {
+  const ate = new Date().getFullYear() + 1, anos = [];
+  for (let a = ate; a >= 1970; a--) anos.push(a);
+  $("#ano_min").innerHTML = `<option value="">De</option>` + anos.map(a => `<option>${a}</option>`).join("");
+  $("#ano_max").innerHTML = `<option value="">Até</option>` + anos.map(a => `<option>${a}</option>`).join("");
+}
 function sincronizarControles() {
+  if (!$("#ano_min").options.length) opcoesAno();
   for (const k of ["q", "modelo", "preco_min", "preco_max", "ano_min", "ano_max", "km_min", "km_max", "dias", "ordem"]) $("#" + k).value = estado[k];
   $("#sem_km").checked = estado.sem_km === "1";
   $("#so_foto").checked = estado.so_foto === "1";
+  if (document.activeElement !== $("#qTopo")) $("#qTopo").value = estado.q;
   if ($("#ordemMob").options.length) $("#ordemMob").value = estado.ordem;
 }
 
 let tDigita;
+function limparTudo() { history.replaceState(null, "", location.pathname); lerURL(); sincronizarControles(); recarregar(); }
 function ligar() {
   const muda = () => { gravarURL(); recarregar(); };
   const texto = (id) => $("#" + id).addEventListener("input", e => {
     clearTimeout(tDigita);
     tDigita = setTimeout(() => { estado[id] = e.target.value.trim(); muda(); }, 350);
   });
-  ["q", "modelo", "preco_min", "preco_max", "ano_min", "ano_max", "km_min", "km_max"].forEach(texto);
+  ["q", "modelo", "preco_min", "preco_max", "km_min", "km_max"].forEach(texto);
+  ["ano_min", "ano_max"].forEach(id => $("#" + id).addEventListener("change", e => { estado[id] = e.target.value; muda(); }));
+  $("#qTopo").addEventListener("input", e => {  // a busca do topo e a da lateral são a mesma
+    $("#q").value = e.target.value;
+    clearTimeout(tDigita);
+    tDigita = setTimeout(() => { estado.q = e.target.value.trim(); muda(); }, 350);
+  });
+  $("#q").addEventListener("input", e => { $("#qTopo").value = e.target.value; });
+  document.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !document.querySelector("dialog[open]")) {
+      e.preventDefault();
+      const alvo = mqPC.matches ? $("#qTopo") : $("#q");
+      alvo.focus(); alvo.select();
+    }
+  });
+  $("#p24").addEventListener("click", () => { estado.dias = estado.dias === "1" ? "" : "1"; sincronizarControles(); muda(); });
+  $("#pDesc").addEventListener("click", () => { estado.ordem = "desconto"; sincronizarControles(); muda(); });
+  const vista = (lista) => {
+    $("#grade").classList.toggle("lista", lista);
+    $("#vLista").classList.toggle("on", lista);
+    $("#vGrade").classList.toggle("on", !lista);
+    localStorage.setItem("vista", lista ? "lista" : "grade");
+  };
+  $("#vGrade").addEventListener("click", () => vista(false));
+  $("#vLista").addEventListener("click", () => vista(true));
+  vista(localStorage.getItem("vista") === "lista");
   $("#dias").addEventListener("change", e => { estado.dias = e.target.value; muda(); });
   $("#ordem").addEventListener("change", e => { estado.ordem = e.target.value; $("#ordemMob").value = estado.ordem; muda(); });
   $("#sem_km").addEventListener("change", e => { estado.sem_km = e.target.checked ? "1" : "0"; muda(); });
@@ -66,7 +100,7 @@ function ligar() {
   });
   $("#f-cidade").addEventListener("change", e => { estado.cidade = e.target.value; muda(); });
   $("#f-marca").addEventListener("change", e => { estado.marca = e.target.value; muda(); });
-  $("#limpar").addEventListener("click", () => { history.replaceState(null, "", location.pathname); lerURL(); sincronizarControles(); recarregar(); });
+  document.querySelectorAll("[data-limpar]").forEach(b => b.addEventListener("click", limparTudo));
   const painel = (abrir) => { $("#filtros").classList.toggle("aberto", abrir); document.body.classList.toggle("travado", abrir); };
   $("#abrirFiltros").addEventListener("click", () => painel(true));
   $("#fecharFiltros").addEventListener("click", () => painel(false));
@@ -77,7 +111,7 @@ function ligar() {
   const soVeiculos = () => { if (estado.fav === "1") { estado.fav = ""; muda(); } window.scrollTo({ top: 0, behavior: "smooth" }); };
   $("#navVeiculos").addEventListener("click", soVeiculos);
   $("#abVeiculos").addEventListener("click", soVeiculos);
-  $("#abInicio").addEventListener("click", () => { $("#limpar").click(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+  $("#abInicio").addEventListener("click", () => { limparTudo(); window.scrollTo({ top: 0, behavior: "smooth" }); });
   $("#abFav").addEventListener("click", () => $("#btnFav").click());
   $("#abCalc").addEventListener("click", () => $("#btnCalc").click());
   $("#abCfg").addEventListener("click", () => $("#btnCfg").click());
@@ -154,8 +188,10 @@ function chips(id, campo, lista, ordem) {
   $(id).innerHTML = itens.map(x => {
     const rot = (campo === "condicao" ? (ROTULO_COND[x.v] || x.v) : x.v);
     const cls = campo === "condicao" ? ` cond ${CLASSE_COND[x.v] || ""}` : "";
-    return `<button class="chip${sel.includes(x.v) ? " on" : ""}${x.n ? "" : " zero"}" data-f="${campo}" data-v="${esc(x.v)}">` +
-      `${campo === "condicao" ? `<span class="${cls.trim()}" style="padding:0 4px">${esc(rot)}</span>` : esc(rot)}<span class="n">${num(x.n)}</span></button>`;
+    const on = sel.includes(x.v);
+    return `<button class="opc${on ? " on" : ""}${x.n ? "" : " zero"}" data-f="${campo}" data-v="${esc(x.v)}" role="checkbox" aria-checked="${on}">` +
+      `<span class="cx"></span>${campo === "condicao" ? `<span class="${cls.trim()}">${esc(rot)}</span>` : `<span class="rot">${esc(rot)}</span>`}` +
+      `<span class="n">(${num(x.n)})</span></button>`;
   }).join("");
 }
 function opcoes(id, lista, atual, rotulo, multi = false) {
@@ -194,28 +230,33 @@ function filtrosAtivos() {
   if (estado.sem_km === "0") out.push(["sem_km", "", "só com km informado"]);
   const nf = out.filter(([f]) => f !== "q" && f !== "fav").length;
   $("#nFiltros").textContent = nf ? `(${nf})` : "";
-  if (["km_min", "km_max", "origem", "combustivel", "cambio", "fonte", "sem_km"].some(k => out.some(([f]) => f === k))) $("#maisFiltros").open = true;
+  document.querySelectorAll(".f-sec[data-auto]").forEach(d => {  // seção fechada com filtro ativo dentro: abre
+    if (d.dataset.auto.split(" ").some(k => out.some(([f]) => f === k))) d.open = true;
+  });
   $("#ativos").innerHTML = out.map(([f, v, t]) => `<button class="chip" data-rm="${f}" data-v="${esc(v)}">${esc(t)} ✕</button>`).join("");
 }
 function badge(c) { return `<span class="cond ${CLASSE_COND[c] || "ni"}">${esc(ROTULO_COND[c] || c || "Não informado")}</span>`; }
 function cartao(l) {
   const ano = l.ano_modelo ? (l.ano_fab && l.ano_fab !== l.ano_modelo ? `${l.ano_fab}/${l.ano_modelo}` : l.ano_modelo) : "";
-  const specs = [ano, l.combustivel, l.km != null && `${num(l.km)} km`].filter(Boolean);
+  const specs = [ano, l.km != null && `${num(l.km)} km`].filter(Boolean);
   const loc = [l.cidade, l.uf].filter(Boolean).join("/");
   const precoRot = l.lance_atual ? "Lance atual" : l.preco_ref ? "Lance inicial / mínimo" : "";
   const quando = l.data_encerramento || l.status || "";
+  const cond = l.condicao || "Não informado";
   return `<article class="card${l.ativo === 0 ? " inativo" : ""}" data-id="${esc(l.id)}">
     <div class="foto"><button class="fav-btn${l.fav ? " on" : ""}" data-fav="${esc(l.id)}" title="${l.fav ? "Remover dos favoritos" : "Salvar nos favoritos"}">${l.fav ? "♥" : "♡"}</button>
       ${l.lembrar ? `<span class="sino" title="Lembrete ${esc(rotuloAnt(l.antecedencia_min))} antes">🔔</span>` : ""}${l.foto ? `<img loading="lazy" src="${esc(l.foto)}" alt="" onerror="this.remove()">` : ""}<div class="sem">sem foto</div>
-      <div class="cond-wrap">${badge(l.condicao)}</div></div>
+      <div class="cond-wrap"><span class="cond ${CLASSE_COND[cond] || "ni"}">${cond === "Não informado" ? ic("info") : ""}${esc(ROTULO_COND[cond] || cond)}</span></div></div>
     <div class="corpo">
       <div class="tit" title="${esc(l.titulo)}">${esc(l.titulo)}</div>
-      ${specs.length ? `<div class="lin">${ic("cal")}<span>${specs.map(esc).join("<i>|</i>")}</span></div>` : ""}
-      <div class="lin">${ic("local")}<span>${esc(loc || "local não informado")}</span></div>
+      <div class="lin dupla">${specs.length ? `<span>${ic("cal")}<span>${specs.map(esc).join("<i>|</i>")}</span></span>` : ""}<span>${ic("local")}<span>${esc(loc || "local não informado")}</span></span></div>
       ${quando ? `<div class="lin">${ic("relogio")}<span>${esc(quando)}</span></div>` : ""}
+      <div class="tags">${l.fonte ? `<span class="tag-fonte">${ic("martelo")}${esc(l.fonte)}</span>` : ""}${l.tipo ? `<span class="tag-tipo">${esc(l.tipo)}</span>` : ""}${l.ativo === 0 ? `<span class="tag-tipo">saiu do site</span>` : ""}</div>
       <div class="preco"><small>${precoRot}</small>${l.preco_ref ? brl(l.preco_ref) : `<span class="sem-preco">preço não informado</span>`}</div>
-      <button class="btn-prim ver" type="button">Ver detalhes</button>
-      <div class="fonte"><span>${esc(l.fonte)}${l.ativo === 0 ? " · saiu do site" : ""}</span><span>${esc(l.tipo || "")}</span></div>
+      <div class="card-bts">
+        <button class="btn-prim ver" type="button">${ic("olho")}Ver detalhes</button>
+        ${l.link ? `<a class="btn-sec site" href="${esc(l.link)}" target="_blank" rel="noopener" title="Abrir no site do leilão">${ic("externo")}<span>Abrir site</span></a>` : ""}
+      </div>
     </div></article>`;
 }
 async function carregarMais() {
@@ -248,6 +289,7 @@ async function contar24h(g) {  // quantos dos filtrados encerram nas próximas 2
 }
 function recarregar() {
   const fav = estado.fav === "1";
+  $("#p24").classList.toggle("on", estado.dias === "1");
   $("#btnFav").classList.toggle("ativo", fav);
   $("#navVeiculos").classList.toggle("ativo", !fav);
   $("#abFav").classList.toggle("ativo", fav);
@@ -312,7 +354,7 @@ async function abrirLote(id) {
     </div>` : `<div class="d-galeria uma"><div class="d-foto"><div class="d-semfoto">${ic("carro")}<span>sem foto</span></div></div></div>`;
 
   const veiculo = kv([
-    ["Condição", l.condicao], ["Marca", l.marca], ["Modelo", l.modelo], ["Ano fab./modelo", ano],
+    ["Marca", l.marca], ["Modelo", l.modelo], ["Ano fab./modelo", ano],
     ["Quilometragem", l.km != null ? num(l.km) + " km" : "não informada"], ["Combustível", l.combustivel], ["Câmbio", l.cambio],
     ["Cor", l.cor], ["Final da placa", l.final_placa], ["Tipo", l.tipo], ["Origem", l.origem],
     ["Local", local], ["Endereço", l.endereco],
@@ -324,16 +366,45 @@ async function abrirLote(id) {
     ["Data do leilão", l.data_encerramento],
     ["Situação", l.status && `<span class="d-status">${esc(capital(l.status))}</span>`, true],
     ["Modalidade", l.modalidade_original || l.modalidade], ["Comitente", l.comitente], ["Leiloeiro", l.leiloeiro], ["Fonte", l.fonte],
-    ...pracas,
+    ["Lote", loteN && `<span class="d-tag forte">${esc(loteN)}</span>`, true],
   ]);
   const detFonte = kv(Object.entries(det).map(([k, v]) => [k, v && typeof v === "object" ? JSON.stringify(v) : v]));
   const docs = (l.documentos || []).map(d => `<a class="btn-sec" href="${esc(d.url)}" target="_blank" rel="noopener">${ic("nota")} ${esc(d.nome)}</a>`).join("");
+  const selos = Array.isArray(l.selos) ? l.selos.filter(Boolean) : [];
+  const condicao = `<div class="d-cond">${badge(l.condicao)}</div>` + kv([
+    ["Origem", l.origem], ["Selos", selos.join(", ")], ["Sua anotação", l.nota || "—"],
+  ]);
+  const historico = kv([...pracas, ["Data do leilão", l.data_encerramento], ["Situação", l.status && capital(l.status)],
+    ["Visto na fonte em", (l.visto_em || "").replace("T", " ").slice(0, 16)]]);
+  const vazio = t => `<p class="d-vazio">${t}</p>`;
+  const abas = [
+    ["geral", "grade", "Geral"],
+    ["fotos", "imagem", `Fotos (${fotos.length})`],
+    ["detalhes", "lista", "Detalhes"],
+    ["docs", "nota", "Documentação"],
+    ["obs", "balao", "Observações"],
+    ["hist", "relogio", "Histórico"],
+  ];
+  const paineis = {
+    geral: `<div class="d-cards tres">
+      ${cartaoDet("d-c-veiculo", "carro", "Veículo", veiculo, true)}
+      ${cartaoDet("d-c-leilao", "martelo", "Leilão", leilao, true)}
+      ${cartaoDet("d-c-cond", "info", "Condição", condicao, true)}</div>`,
+    fotos: fotos.length ? `<div class="d-fotos-grade">${fotos.map((u, i) =>
+      `<button data-ir="${i}" aria-label="Ver foto ${i + 1}"><img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()"></button>`).join("")}</div>`
+      : vazio("Este lote não tem fotos."),
+    detalhes: detFonte ? `<div class="d-card"><div class="d-card-corpo"><div class="d-kv2">${detFonte}</div></div></div>` : vazio("A fonte não informou detalhes extras."),
+    docs: docs ? `<div class="d-docs">${docs}</div>` : vazio("Nenhum documento (edital, laudo) foi informado pela fonte. Confira no site do leilão."),
+    obs: l.descricao ? `<div class="m-desc">${esc(l.descricao)}</div>` : vazio("A fonte não publicou descrição para este lote."),
+    hist: historico ? `<div class="d-card"><div class="d-card-corpo">${historico}</div></div>` : vazio("Sem histórico."),
+  };
   const antOpts = ANTECEDENCIAS.map(m => `<option value="${m}"${l.lembrar && l.antecedencia_min === m ? " selected" : ""}>${rotuloAnt(m)} antes</option>`).join("");
 
   $("#m-corpo").innerHTML = `
     <header class="d-cab">
       <button class="d-voltar mob" data-fechar aria-label="Voltar">${ic("voltar")}</button>
       <div class="d-cab-tit">
+        <nav class="d-migalha pc"><button data-fechar aria-label="Início">${ic("casa")}</button>${ic("dir")}<button data-fechar>Veículos</button>${ic("dir")}<span>Detalhes do veículo</span></nav>
         <h2 class="pc" title="${esc(l.titulo)}">${esc(l.titulo)}</h2>
         <h2 class="mob">Detalhes do veículo</h2>
         ${tags ? `<div class="d-tags pc">${tags}</div>` : ""}
@@ -373,13 +444,9 @@ async function abrirLote(id) {
           <textarea id="lb-nota" maxlength="500" rows="2" placeholder="anotação (ex.: lance máx. R$ 20 mil, ver pneus)">${esc(l.nota || "")}</textarea>
         </div>
         <div id="lb-msg" class="aviso d-msg">${l.data_ref ? "" : "Sem data de leilão ainda — o lembrete vale quando a data aparecer numa próxima coleta."}</div>
-        <div class="d-cards">
-          ${cartaoDet("d-c-veiculo", "carro", `<span class="pc">Veículo</span><span class="mob">Dados do veículo</span>`, veiculo, true)}
-          ${cartaoDet("d-c-leilao", "martelo", `<span class="pc">Leilão</span><span class="mob">Dados do leilão</span>`, leilao, pc)}
-        </div>
-        ${detFonte ? cartaoDet("d-c-fonte", "nota", "Todos os detalhes da fonte", `<div class="d-kv2">${detFonte}</div>`, pc, "largo") : ""}
-        ${l.descricao ? cartaoDet("d-c-desc", "nota", "Descrição", `<div class="m-desc">${esc(l.descricao)}</div>`, false, "largo") : ""}
-        ${docs ? `<div class="d-docs">${docs}</div>` : ""}
+        <nav class="d-abas" role="tablist">${abas.map(([k, i, t], n) =>
+          `<button role="tab" data-aba="${k}" class="${n ? "" : "on"}" aria-selected="${!n}">${ic(i)}<span>${t}</span></button>`).join("")}</nav>
+        ${abas.map(([k], n) => `<div class="d-aba" data-painel="${k}" ${n ? "hidden" : ""}>${paineis[k]}</div>`).join("")}
         <p class="aviso d-rodape">Dados copiados de ${esc(l.fonte)} em ${esc((l.visto_em || "").replace("T", " "))}. Confira sempre o edital e a página oficial antes de dar lance.</p>
       </div>
       <aside class="d-dir pc" id="d-calc"></aside>
@@ -429,6 +496,12 @@ async function abrirLote(id) {
     if (abrir) $(foco).focus();
   });
   painel("#d-bt-lembrar", "#d-p-lembrar", "#lb-ant");
+  m.querySelector(".d-abas").addEventListener("click", e => {
+    const b = e.target.closest("[data-aba]");
+    if (!b) return;
+    m.querySelectorAll("[data-aba]").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b); });
+    m.querySelectorAll("[data-painel]").forEach(p => { p.hidden = p.dataset.painel !== b.dataset.aba; });
+  });
   painel("#d-bt-nota", "#d-p-nota", "#lb-nota");
 
   detPre = {
@@ -485,6 +558,12 @@ function ligarGaleria(fotos) {
     ir(n < 0 ? fotos.length - 1 : n >= fotos.length ? 0 : n, !volta);
   }));
   thumbs?.addEventListener("click", e => { const b = e.target.closest(".d-thumb"); if (b) ir(+b.dataset.i); });
+  $("#modal").querySelector(".d-fotos-grade")?.addEventListener("click", e => {
+    const b = e.target.closest("[data-ir]");
+    if (!b) return;
+    $("#modal").scrollTo({ top: 0, behavior: "smooth" });
+    ir(+b.dataset.ir, false);
+  });
   tr.tabIndex = 0;
   tr.addEventListener("keydown", e => {
     if (e.key === "ArrowRight") { e.preventDefault(); ir(atual + 1); }
@@ -751,6 +830,7 @@ function abrirCalc(pre = {}, alvo = null) {
   $("#fp-tipo").value = /moto/i.test(pre.tipo || "") ? "motos" : /caminh/i.test(pre.tipo || "") ? "caminhoes" : "carros";
   calcRender();
   const c = $(".calc-corpo");
+  $("#calc-taxas-sec").open = !alvo || Object.keys(pref.taxas).length > 0;
   if (alvo) { alvo.append(c); c.classList.add("embutida"); }
   else { devolverCalc(); $("#calc").showModal(); $("#calc").focus({ preventScroll: true }); $("#calc").scrollTop = 0; }
   fipeMarcas();
@@ -816,16 +896,16 @@ async function status() {
     const erros = s.fontes.filter(f => !f.ok).map(f => f.fonte);
     if (s.ultima_coleta) {
       const d = new Date(s.ultima_coleta);
-      $("#stAtual").textContent = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-      $("#sub").textContent = `atualizado às ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` +
-        (erros.length ? ` · falhou: ${erros.join(", ")}` : "");
+      $("#stAtual").textContent = `Atualizado em ${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} às ` +
+        d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      $("#sub").textContent = erros.length ? `· falhou: ${erros.join(", ")}` : "";
     } else {
-      $("#stAtual").textContent = "—";
-      $("#sub").textContent = "banco vazio — rode: python -m veiculos_br coletar";
+      $("#stAtual").textContent = "Sem dados";
+      $("#sub").textContent = "· banco vazio — rode: python -m veiculos_br coletar";
     }
     if (s.link_publico && ["127.0.0.1", "localhost"].includes(location.hostname))
       $("#sub").insertAdjacentHTML("beforeend", ` · 🌐 <a href="${esc(s.link_publico)}" target="_blank" rel="noopener">${esc(s.link_publico.replace("https://", ""))}</a>`);
-    $("#sub").title = s.fontes.map(f => `${f.fonte}: ${f.ok ? f.n + " lotes" : "ERRO " + f.erro}`).join("\n");
+    $("#pAtual").title = s.fontes.map(f => `${f.fonte}: ${f.ok ? f.n + " lotes" : "ERRO " + f.erro}`).join("\n");
   } catch (e) { /* ignora */ }
 }
 window.addEventListener("favs:mudou", () => recarregar());  // entrou/saiu da conta

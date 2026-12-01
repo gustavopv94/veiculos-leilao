@@ -71,7 +71,7 @@ function pintarTopo() {
   }
   const nome = Conta.nome();
   b.innerHTML = Conta.usuario
-    ? `<span class="avatar" aria-hidden="true">${esc((nome.trim()[0] || "?").toUpperCase())}</span><span class="so-pc">${esc(nome.split(/[\s@]/)[0])}</span>`
+    ? `<span class="avatar" aria-hidden="true">${esc((nome.trim()[0] || "?").toUpperCase())}</span><span class="so-pc">${esc(nome.split(/[\s@]/)[0])}</span><svg class="ic chev so-pc" aria-hidden="true"><use href="#i-baixo"/></svg>`
     : "Entrar";
   b.title = Conta.usuario ? "Minha conta" : "Entrar ou criar conta";
 }

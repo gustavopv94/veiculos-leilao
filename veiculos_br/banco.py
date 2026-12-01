@@ -133,6 +133,9 @@ def montar_where(f: dict, ignorar: str = "") -> tuple[str, list]:
     so_fav = str(f.get("fav", "")) in ("1", "true")
     # nos favoritos mostra também lotes que já saíram das fontes (para não sumirem sem aviso)
     cond, args = (["l.id IN (SELECT id FROM favoritos)"] if so_fav else ["l.ativo=1"]), []
+    if not so_fav:  # leilões de dias anteriores somem da lista (sem data = "em breve", continua)
+        cond.append("(COALESCE(l.data_ref,'')='' OR l.data_ref >= ?)")
+        args.append(datetime.now().strftime("%Y-%m-%d"))
     if str(f.get("lembrar", "")) in ("1", "true"):
         cond.append("l.id IN (SELECT id FROM favoritos WHERE lembrar=1)")
     for chave, col in FACETAS.items():

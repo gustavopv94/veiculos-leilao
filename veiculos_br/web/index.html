@@ -39,20 +39,32 @@
   <symbol id="i-camadas" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 3 3 8l9 5 9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></symbol>
   <symbol id="i-etiqueta" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M3 12V4h8l10 10-8 8zM7.5 8.5h.01"/></symbol>
   <symbol id="i-recarregar" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></symbol>
+  <symbol id="i-olho" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 8v5m0-8.5v.01"/></symbol>
+  <symbol id="i-grade" viewBox="0 0 24 24"><path fill="currentColor" d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></symbol>
+  <symbol id="i-lista" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+  <symbol id="i-funil" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></symbol>
+  <symbol id="i-imagem" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M3 5h18v14H3zm0 11 5-5 4 4 3-3 6 6M15.5 9.5h.01"/></symbol>
+  <symbol id="i-balao" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 5h16v11H9l-5 4z"/></symbol>
 </svg>
 
 <header class="topo">
   <div class="topo-in">
     <a class="logo" href="./" title="Início">
       <svg class="ic"><use href="#i-martelo"/></svg>
-      <span>Veículos <b>em leilão</b></span>
+      <span>Veículos <b>em Leilão</b></span>
     </a>
     <nav class="menu">
-      <button id="navVeiculos" class="menu-it ativo">Veículos</button>
-      <button id="btnFav" class="menu-it" title="Mostrar só os favoritos">Favoritos <span id="nFav"></span></button>
-      <button id="btnCalc" class="menu-it" title="Calculadora de arrematação: lance máximo pela FIPE">Calculadora</button>
-      <button id="btnCfg" class="menu-it" title="Configurar lembretes">Lembretes</button>
+      <button id="navVeiculos" class="menu-it ativo"><svg class="ic"><use href="#i-carro"/></svg>Veículos</button>
+      <button id="btnFav" class="menu-it" title="Mostrar só os favoritos"><svg class="ic"><use href="#i-coracao"/></svg>Favoritos <span id="nFav"></span></button>
+      <button id="btnCalc" class="menu-it" title="Calculadora de arrematação: lance máximo pela FIPE"><svg class="ic"><use href="#i-calc"/></svg>Calculadora</button>
+      <button id="btnCfg" class="menu-it" title="Configurar lembretes"><svg class="ic"><use href="#i-sino"/></svg>Lembretes</button>
     </nav>
+    <label class="busca-topo">
+      <svg class="ic"><use href="#i-busca"/></svg>
+      <input id="qTopo" type="search" placeholder="Buscar veículo, marca, modelo…" autocomplete="off" aria-label="Buscar veículo">
+      <kbd>Ctrl + K</kbd>
+    </label>
     <div class="topo-dir">
       <button id="btnBusca" class="ic-btn" title="Buscar" aria-label="Buscar"><svg class="ic"><use href="#i-busca"/></svg></button>
       <a id="csv" class="btn-contorno" href="#" title="Baixar os lotes filtrados (abre no Excel)"><svg class="ic"><use href="#i-baixar"/></svg> CSV</a>
@@ -63,15 +75,19 @@
 <div class="layout">
   <aside class="lateral">
     <div class="intro">
-      <div class="intro-tit">
+      <div class="intro-tit so-mobile">
         <svg class="ic"><use href="#i-carro"/></svg>
         <div>
           <h1>Veículos</h1>
           <p>Encontre o seu próximo veículo com as melhores condições.</p>
         </div>
       </div>
+      <div class="f-cab so-pc">
+        <h2><svg class="ic"><use href="#i-funil"/></svg> Filtros</h2>
+        <button class="link" data-limpar>Limpar tudo</button>
+      </div>
       <label class="busca">
-        <input id="q" type="search" placeholder="Buscar: hilux 2020, gol g5, cg 160…" autocomplete="off">
+        <input id="q" type="search" placeholder="Buscar no resultado…" autocomplete="off">
         <svg class="ic"><use href="#i-busca"/></svg>
       </label>
       <div class="intro-acoes so-mobile">
@@ -81,54 +97,63 @@
     </div>
 
     <div id="filtros" class="filtros">
-      <div class="f-topo">
+      <div class="f-topo so-mobile">
         <strong>Filtros</strong>
-        <button id="limpar" class="link">limpar tudo</button>
-        <button id="fecharFiltros" class="link so-mobile" aria-label="Fechar filtros">fechar ✕</button>
+        <button class="link" data-limpar>limpar tudo</button>
+        <button id="fecharFiltros" class="link" aria-label="Fechar filtros">fechar ✕</button>
       </div>
 
-      <section>
-        <h3>Tipo de veículo</h3>
-        <div id="f-tipo" class="chips"></div>
-      </section>
+      <details class="f-sec" open>
+        <summary>Tipo de veículo <svg class="ic"><use href="#i-baixo"/></svg></summary>
+        <div id="f-tipo" class="opcs"></div>
+      </details>
 
-      <section>
-        <h3>Condição</h3>
-        <div id="f-condicao" class="chips"></div>
-      </section>
+      <details class="f-sec" open>
+        <summary>Condição <svg class="ic"><use href="#i-baixo"/></svg></summary>
+        <div id="f-condicao" class="opcs"></div>
+      </details>
 
-      <section>
-        <h3>Marca / modelo</h3>
-        <select id="f-marca"></select>
-        <input id="modelo" type="text" placeholder="modelo (ex.: onix, hb20)">
-      </section>
+      <details class="f-sec" open>
+        <summary>Ano <svg class="ic"><use href="#i-baixo"/></svg></summary>
+        <div class="faixa">
+          <select id="ano_min" aria-label="Ano a partir de"></select>
+          <select id="ano_max" aria-label="Ano até"></select>
+        </div>
+      </details>
 
-      <section>
-        <h3>Preço (R$)</h3>
+      <details class="f-sec" open>
+        <summary>Quilometragem <svg class="ic"><use href="#i-baixo"/></svg></summary>
+        <div class="faixa">
+          <input id="km_min" type="number" min="0" step="5000" placeholder="mín.">
+          <span>–</span>
+          <input id="km_max" type="number" min="0" step="5000" placeholder="máx.">
+        </div>
+        <label class="chk"><input id="sem_km" type="checkbox" checked> incluir lotes sem km informado</label>
+      </details>
+
+      <details class="f-sec" open>
+        <summary>Preço (R$) <svg class="ic"><use href="#i-baixo"/></svg></summary>
         <div class="faixa">
           <input id="preco_min" type="number" min="0" step="500" placeholder="mín.">
           <span>–</span>
           <input id="preco_max" type="number" min="0" step="500" placeholder="máx.">
         </div>
-      </section>
+      </details>
 
-      <section>
-        <h3>Ano</h3>
-        <div class="faixa">
-          <input id="ano_min" type="number" min="1950" max="2030" placeholder="de">
-          <span>–</span>
-          <input id="ano_max" type="number" min="1950" max="2030" placeholder="até">
-        </div>
-      </section>
+      <details class="f-sec" open>
+        <summary>Marca / modelo <svg class="ic"><use href="#i-baixo"/></svg></summary>
+        <select id="f-marca"></select>
+        <input id="modelo" type="text" placeholder="modelo (ex.: onix, hb20)">
+      </details>
 
-      <section>
-        <h3>Estado / cidade</h3>
+      <details class="f-sec" open>
+        <summary>Estado / cidade <svg class="ic"><use href="#i-baixo"/></svg></summary>
         <select id="f-uf" multiple size="5"></select>
         <select id="f-cidade"></select>
-      </section>
+      </details>
 
-      <section>
-        <h3>Leilão</h3>
+      <details class="f-sec" open>
+        <summary>Leilão <svg class="ic"><use href="#i-baixo"/></svg></summary>
         <select id="dias">
           <option value="">qualquer data (inclui “em breve”)</option>
           <option value="1">encerra em até 24 h</option>
@@ -138,35 +163,23 @@
           <option value="30">em até 30 dias</option>
         </select>
         <label class="chk"><input id="so_foto" type="checkbox"> só com foto</label>
-      </section>
-
-      <details id="maisFiltros">
-        <summary><svg class="ic"><use href="#i-filtro"/></svg> Mais filtros</summary>
-        <section>
-          <h3>Quilometragem</h3>
-          <div class="faixa">
-            <input id="km_min" type="number" min="0" step="5000" placeholder="mín.">
-            <span>–</span>
-            <input id="km_max" type="number" min="0" step="5000" placeholder="máx.">
-          </div>
-          <label class="chk"><input id="sem_km" type="checkbox" checked> incluir lotes sem km informado</label>
-        </section>
-        <section>
-          <h3>Origem</h3>
-          <div id="f-origem" class="chips"></div>
-        </section>
-        <section>
-          <h3>Combustível / câmbio</h3>
-          <div id="f-combustivel" class="chips"></div>
-          <div id="f-cambio" class="chips"></div>
-        </section>
-        <section>
-          <h3>Fonte</h3>
-          <div id="f-fonte" class="chips"></div>
-        </section>
       </details>
 
-      <button id="aplicar" class="btn-prim aplicar so-mobile">Ver veículos</button>
+      <details class="f-sec" data-auto="origem">
+        <summary>Origem <svg class="ic"><use href="#i-baixo"/></svg></summary>
+        <div id="f-origem" class="opcs"></div>
+      </details>
+      <details class="f-sec" data-auto="combustivel cambio">
+        <summary>Combustível / câmbio <svg class="ic"><use href="#i-baixo"/></svg></summary>
+        <div id="f-combustivel" class="opcs"></div>
+        <div id="f-cambio" class="opcs"></div>
+      </details>
+      <details class="f-sec" data-auto="fonte">
+        <summary>Fonte <svg class="ic"><use href="#i-baixo"/></svg></summary>
+        <div id="f-fonte" class="opcs"></div>
+      </details>
+
+      <button id="aplicar" class="btn-prim aplicar"><svg class="ic"><use href="#i-funil"/></svg> Aplicar filtros</button>
 
       <div class="selo">
         <svg class="ic"><use href="#i-escudo"/></svg>
@@ -176,19 +189,34 @@
   </aside>
 
   <main>
+    <section class="hero">
+      <div class="hero-tx">
+        <h1>Encontre o seu próximo veículo em leilão</h1>
+        <p>Caminhões, carros, utilitários, motos, máquinas e muito mais, reunidos dos sites oficiais.</p>
+        <div class="hero-pills">
+          <span class="pill" id="pAtual"><span class="pill-ic"><svg class="ic"><use href="#i-recarregar"/></svg></span><span id="stAtual">Lotes atualizados</span></span>
+          <button class="pill" id="p24" title="Mostrar só os que encerram nas próximas 24 h"><span class="pill-ic"><svg class="ic"><use href="#i-relogio"/></svg></span><span><b id="st24">—</b> encerram em 24 h</span></button>
+          <button class="pill" id="pDesc" title="Ordenar pelo maior desconto sobre a avaliação"><span class="pill-ic"><svg class="ic"><use href="#i-etiqueta"/></svg></span>Preço de oportunidade</button>
+        </div>
+      </div>
+      <svg class="hero-arte" viewBox="0 0 220 160" aria-hidden="true">
+        <defs>
+          <linearGradient id="hm-madeira" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a0522d"/><stop offset="1" stop-color="#5a2a12"/></linearGradient>
+          <linearGradient id="hm-ouro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5d27a"/><stop offset="1" stop-color="#b8862b"/></linearGradient>
+        </defs>
+        <ellipse cx="128" cy="144" rx="78" ry="9" fill="rgba(0,0,0,.28)"/>
+        <rect x="80" y="120" width="100" height="22" rx="5" fill="url(#hm-madeira)"/>
+        <rect x="90" y="112" width="80" height="12" rx="4" fill="#7a3a1a"/>
+        <g transform="rotate(-35 110 64)">
+          <rect x="112" y="57" width="104" height="13" rx="6" fill="url(#hm-madeira)"/>
+          <rect x="68" y="28" width="46" height="72" rx="12" fill="url(#hm-madeira)"/>
+          <rect x="64" y="35" width="54" height="10" rx="4" fill="url(#hm-ouro)"/>
+          <rect x="64" y="83" width="54" height="10" rx="4" fill="url(#hm-ouro)"/>
+        </g>
+      </svg>
+    </section>
     <div class="barra">
-      <div class="stat">
-        <svg class="ic"><use href="#i-carro"/></svg>
-        <div><b id="resumo">—</b><small>veículos<span class="so-pc"> encontrados</span></small></div>
-      </div>
-      <div class="stat">
-        <svg class="ic"><use href="#i-cal"/></svg>
-        <div><b id="st24">—</b><small><span class="so-pc">encerram </span>em 24 h</small></div>
-      </div>
-      <div class="stat">
-        <svg class="ic"><use href="#i-relogio"/></svg>
-        <div><b id="stAtual">—</b><small id="sub">atualizado</small></div>
-      </div>
+      <div class="resumo"><b id="resumo">—</b> <span>veículos encontrados</span> <small id="sub"></small></div>
       <label class="ordenar">
         <span>Ordenar por:</span>
         <select id="ordem">
@@ -202,6 +230,10 @@
           <option value="recentes">Recém-adicionados</option>
         </select>
       </label>
+      <div class="vista" role="group" aria-label="Modo de exibição">
+        <button id="vGrade" class="on" title="Grade" aria-label="Ver em grade"><svg class="ic"><use href="#i-grade"/></svg></button>
+        <button id="vLista" title="Lista" aria-label="Ver em lista"><svg class="ic"><use href="#i-lista"/></svg></button>
+      </div>
     </div>
     <div id="ativos" class="ativos"></div>
     <div id="grade" class="grade"></div>
@@ -247,8 +279,8 @@
         <label class="calc-campo calc-lance"><span>Lance (R$)</span> <input id="c-lance" type="text" inputmode="decimal"></label>
       </div>
     </section>
-    <section class="calc-sec">
-      <h3><svg class="ic"><use href="#i-camadas"/></svg> Taxas e custos fixos (R$)</h3>
+    <details class="calc-sec calc-taxas-sec" id="calc-taxas-sec" open>
+      <summary><h3><svg class="ic"><use href="#i-camadas"/></svg> Taxas e custos fixos (R$) <svg class="ic chev"><use href="#i-baixo"/></svg></h3></summary>
       <div class="calc-grade calc-taxas">
         <label class="calc-campo">Taxa adm. / pátio <input class="c-taxa" data-k="adm" type="text" inputmode="decimal"></label>
         <label class="calc-campo">Documentação <input class="c-taxa" data-k="doc" type="text" inputmode="decimal"></label>
@@ -256,7 +288,7 @@
         <label class="calc-campo">Reparos estimados <input class="c-taxa" data-k="reparo" type="text" inputmode="decimal"></label>
         <label class="calc-campo calc-outros">Outros (IPVA, multas…) <input class="c-taxa" data-k="outros" type="text" inputmode="decimal"></label>
       </div>
-    </section>
+    </details>
     <section id="calc-resumo" class="calc-resumo">
       <h3><svg class="ic"><use href="#i-etiqueta"/></svg> Resumo da arrematação</h3>
       <div id="calc-res" class="calc-res"></div>
