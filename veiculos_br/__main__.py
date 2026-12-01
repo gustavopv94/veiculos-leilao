@@ -6,6 +6,7 @@ Veículos em leilão — Brasil
   python -m veiculos_br coletar --rapido           # sem abrir a página de cada lote (bem mais rápido)
   python -m veiculos_br coletar --fontes copart,vip,sodre
   python -m veiculos_br servir --abrir             # abre o site em http://127.0.0.1:8000
+  python -m veiculos_br qualidade                  # % de campos válidos por fonte (lotes ativos)
 
 Fontes: copart, vip, sodre, mega, superbid, franco, ljmg, gp, danielgarcia, bolsa, detran, palacio
 """
@@ -13,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 import threading
 import time
@@ -83,7 +85,7 @@ def coletar(args) -> int:
     ativos = con.execute("SELECT COUNT(*) FROM lotes WHERE ativo=1").fetchone()[0]
 
     print("\n" + "=" * 100)
-    print("Preenchimento dos campos por fonte (nesta coleta)")
+    print("Qualidade dos campos por fonte (nesta coleta) — % de lotes com valor válido")
     print("=" * 100)
     print(relatorio_preenchimento(linhas) if linhas else "(nenhum lote)")
     print("\nFontes:")
@@ -94,6 +96,17 @@ def coletar(args) -> int:
     print(f"\n{len(linhas)} veículos coletados em {time.time() - t0:.0f}s · {ativos} ativos no banco ({Path(args.banco).resolve()})")
     print("Para ver o site:  python -m veiculos_br servir --abrir")
     return 0 if any(s["ok"] for s in status) else 1
+
+
+def cmd_qualidade(args) -> int:
+    """Qualidade da base: % de lotes ATIVOS com valor válido em cada campo, por fonte."""
+    con = banco.conectar(args.banco)
+    cur = con.execute("SELECT * FROM lotes WHERE ativo=1")
+    cols = [d[0] for d in cur.description]
+    linhas = [dict(zip(cols, r)) for r in cur]
+    print(f"Qualidade da base — {len(linhas)} lotes ativos ({Path(args.banco).resolve()})\n")
+    print(relatorio_preenchimento(linhas) if linhas else "(nenhum lote)")
+    return 0
 
 
 def servir(args) -> int:
@@ -182,7 +195,8 @@ def cmd_exportar(args) -> int:
         cfg = L.carregar_config()
         if L.email_configurado(cfg):
             linhas = [f"{'✔' if f['ok'] else '✘'} {f['fonte']}: {f['n'] if f['ok'] else f['erro']}" for f in meta["fontes"]]
-            url = f"https://{args.repo.split('/')[0]}.github.io/{args.repo.split('/')[1]}/" if "/" in args.repo else ""
+            url = os.environ.get("SITE_URL", "").strip() or (
+                f"https://{args.repo.split('/')[0]}.github.io/{args.repo.split('/')[1]}/" if "/" in args.repo else "")
             L.enviar_email(f"Coleta semanal: {meta['ativos']} veículos", chr(10).join(linhas + ["", url]), cfg)
     return 0
 
@@ -196,6 +210,36 @@ def cmd_lembretes_gh(args) -> int:
         raise SystemExit("--lista é obrigatório")
     n = L.verificar_estatico(Path(args.lista), Path(args.favoritos), Path(args.enviados))
     print(f"{n} lembrete(s) enviado(s).")
+    return 0
+
+
+def cmd_lembretes_sb(args) -> int:
+    from . import lembretes as L
+    L.verificar_supabase(Path(args.lista))
+    return 0
+
+
+def cmd_importar_favoritos(args) -> int:
+    """Copia o favoritos.json antigo (modo GitHub) para a conta de um usuário do site."""
+    import json
+
+    from . import lembretes as L
+    sb = L.Supabase()
+    perfil = sb.get("perfis", select="id", email_avisos=f"eq.{args.email}")
+    if not perfil:
+        raise SystemExit(f"Nenhuma conta com o e-mail {args.email}. Crie a conta no site antes.")
+    uid = perfil[0]["id"]
+    favs = json.loads(Path(args.arquivo).read_text(encoding="utf-8"))
+    campos = ("lembrar", "antecedencia_min", "nota", "criado_em")
+    linhas = [{"user_id": uid, "lote_id": id_, "lembrar": bool(f.get("lembrar")),
+               "antecedencia_min": max(60, int(f.get("antecedencia_min") or 60)), "nota": (f.get("nota") or "")[:500],
+               "criado_em": f.get("criado_em") or None, "dados": {k: v for k, v in f.items() if k not in campos}}
+              for id_, f in favs.items()]
+    for ln in linhas:
+        if not ln["criado_em"]:
+            del ln["criado_em"]
+    sb.inserir("favoritos", linhas)
+    print(f"{len(linhas)} favorito(s) importado(s) para {args.email} (os que já existiam foram mantidos).")
     return 0
 
 
@@ -215,6 +259,7 @@ def main(argv=None) -> int:
     c.add_argument("--max-detalhes", type=int, default=0, help="máximo de páginas de lote por fonte (0 = todas)")
     c.add_argument("--workers", type=int, default=6)
     c.add_argument("--intervalo", type=float, default=0.15)
+    sub.add_parser("qualidade", help="mostra a qualidade da base (%% de campos válidos por fonte)")
     s = sub.add_parser("servir", help="abre o site local de busca")
     s.add_argument("--porta", type=int, default=8000)
     s.add_argument("--host", default="127.0.0.1")
@@ -247,12 +292,18 @@ def main(argv=None) -> int:
     lg.add_argument("--teste", action="store_true", help="só envia um e-mail de teste")
     lg.add_argument("--favoritos", default="favoritos.json")
     lg.add_argument("--enviados", default="lembretes_enviados.json")
+    ls = sub.add_parser("lembretes-sb", help="(GitHub Actions) lembretes de todos os usuários do site (Supabase)")
+    ls.add_argument("--lista", required=True, help="dados/lista.json do site publicado")
+    im = sub.add_parser("importar-favoritos", help="copia o favoritos.json antigo para uma conta do site (Supabase)")
+    im.add_argument("--email", required=True, help="e-mail da conta que recebe os favoritos")
+    im.add_argument("--arquivo", default="favoritos.json")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
     logging.getLogger("urllib3").setLevel(logging.WARNING)
     return {"coletar": coletar, "servir": servir, "lembretes": cmd_lembretes, "senha": cmd_senha,
             "publicar": cmd_publicar, "agendar": cmd_agendar, "exportar": cmd_exportar,
-            "lembretes-gh": cmd_lembretes_gh}[args.cmd](args)
+            "lembretes-gh": cmd_lembretes_gh, "qualidade": cmd_qualidade, "lembretes-sb": cmd_lembretes_sb,
+            "importar-favoritos": cmd_importar_favoritos}[args.cmd](args)
 
 
 if __name__ == "__main__":

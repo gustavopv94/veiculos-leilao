@@ -65,13 +65,14 @@ def email_configurado(cfg: dict | None = None) -> bool:
     return bool(e.get("usuario") and e.get("senha") and e.get("para"))
 
 
-def enviar_email(titulo: str, texto: str, cfg: dict) -> None:
+def enviar_email(titulo: str, texto: str, cfg: dict, para: str | None = None) -> None:
+    """Envia pela conta configurada; `para` troca o destinatário (lembretes de cada usuário do site)."""
     e = cfg["email"]
     servidor, porta = e.get("servidor") or smtp_para(e["usuario"])[0], int(e.get("porta") or smtp_para(e["usuario"])[1])
     msg = EmailMessage()
     msg["Subject"] = titulo
-    msg["From"] = e["usuario"]
-    msg["To"] = e["para"]
+    msg["From"] = f"Veículos em leilão <{e['usuario']}>"
+    msg["To"] = para or e["para"]
     msg.set_content(texto)
     linhas = []
     for ln in texto.splitlines():
@@ -329,6 +330,116 @@ def enviar_teste_estatico() -> None:
         raise SystemExit("E-mail não configurado: crie os secrets EMAIL_USUARIO, EMAIL_SENHA e EMAIL_PARA no repositório.")
     testar_email(cfg)
     print(f"E-mail de teste enviado para {cfg['email']['para']}.")
+
+
+# --------------------------------------------------------------------------------------
+# Site com contas (Supabase): lembretes de TODOS os usuários, cada um no próprio e-mail
+# --------------------------------------------------------------------------------------
+class Supabase:
+    """Acesso mínimo à API REST do Supabase com a service_role key (só no GitHub Actions; ignora o RLS)."""
+
+    def __init__(self, url: str | None = None, chave: str | None = None):
+        self.url = (url or os.environ.get("SUPABASE_URL", "")).rstrip("/")
+        chave = chave or os.environ.get("SUPABASE_SERVICE_KEY", "")
+        if not (self.url and chave):
+            raise SystemExit("Defina SUPABASE_URL e SUPABASE_SERVICE_KEY (secrets do repositório).")
+        self.s = requests.Session()
+        self.s.headers.update({"apikey": chave, "Authorization": f"Bearer {chave}", "Content-Type": "application/json"})
+
+    def get(self, tabela: str, **params) -> list[dict]:
+        out, ini = [], 0
+        while True:  # pagina de 1000 em 1000 (limite padrão do PostgREST)
+            r = self.s.get(f"{self.url}/rest/v1/{tabela}", params=params, timeout=30,
+                           headers={"Range": f"{ini}-{ini + 999}"})
+            r.raise_for_status()
+            lote = r.json()
+            out += lote
+            if len(lote) < 1000:
+                return out
+            ini += 1000
+
+    def inserir(self, tabela: str, linhas: list[dict]) -> None:
+        if linhas:
+            r = self.s.post(f"{self.url}/rest/v1/{tabela}", json=linhas, timeout=30,
+                            headers={"Prefer": "resolution=ignore-duplicates,return=minimal"})
+            r.raise_for_status()
+
+    def apagar(self, tabela: str, **params) -> None:
+        self.s.delete(f"{self.url}/rest/v1/{tabela}", params=params, timeout=30).raise_for_status()
+
+
+def _item_do_favorito(id_: str, f: dict, lotes: dict) -> dict:
+    """Junta o que foi salvo no favorito com os dados da última coleta (que têm prioridade)."""
+    item = {"titulo": f.get("titulo") or id_, "link": f.get("link", ""), "preco_ref": f.get("preco_ref"),
+            "cidade": f.get("cidade"), "uf": f.get("uf"), "condicao": f.get("condicao") or "Não informado",
+            "fonte": f.get("fonte", ""), "data_encerramento": f.get("data_encerramento", ""),
+            "data_ref": _data_ref_do_favorito(f)}
+    item.update({k: v for k, v in (lotes.get(id_) or {}).items() if v not in (None, "")})
+    item["nota"] = f.get("nota", "")
+    return item
+
+
+def verificar_supabase(lista_json: Path, sb: Supabase | None = None) -> int:
+    """Mesma regra do verificar_estatico (confirmação ao marcar + aviso na hora), para cada usuário do site."""
+    from datetime import timedelta
+    sb = sb or Supabase()
+    favs = sb.get("favoritos", select="user_id,lote_id,antecedencia_min,nota,dados", lembrar="eq.true")
+    if not favs:
+        print("Nenhum favorito com lembrete.")
+        return 0
+    cfg = carregar_config()
+    if not email_configurado(cfg):
+        raise SystemExit("E-mail não configurado (secrets EMAIL_USUARIO / EMAIL_SENHA).")
+    lst = json.loads(Path(lista_json).read_text(encoding="utf-8"))
+    lotes = {r[0]: dict(zip(lst["cols"], r)) for r in lst["rows"]}
+    ids = sorted({f["user_id"] for f in favs})
+    perfis, enviados = {}, set()
+    for i in range(0, len(ids), 100):
+        filtro = f"in.({','.join(ids[i:i + 100])})"
+        perfis.update({p["id"]: p for p in sb.get("perfis", select="id,email_avisos,avisos_ativos", id=filtro)})
+        enviados |= {(e["user_id"], e["chave"]) for e in sb.get("lembretes_enviados", select="user_id,chave", user_id=filtro)}
+    site = os.environ.get("SITE_URL", "").strip()
+    rodape = f"\n\n—\nPara mudar ou parar os lembretes: {site} → Minha conta." if site else ""
+    agora, n = datetime.now(), 0
+
+    def manda(uid: str, para: str, chave: str, titulo: str, texto: str) -> bool:
+        try:
+            enviar_email(titulo, texto + rodape, cfg, para=para)
+        except Exception as e:  # noqa: BLE001
+            print(f"  falha ao enviar para o usuário {uid[:8]}: {e}")
+            return False
+        enviados.add((uid, chave))
+        sb.inserir("lembretes_enviados", [{"user_id": uid, "chave": chave}])  # grava já: não repete se cair no meio
+        return True
+
+    for f in favs:
+        uid, id_ = f["user_id"], f["lote_id"]
+        p = perfis.get(uid) or {}
+        if not p.get("avisos_ativos", True) or not p.get("email_avisos"):
+            continue
+        item = _item_do_favorito(id_, {**(f.get("dados") or {}), "nota": f.get("nota", "")}, lotes)
+        ant = int(f.get("antecedencia_min") or 60)
+        rot = f"[{uid[:8]}] {item['titulo'][:50]}"
+        if not item.get("data_ref"):
+            continue
+        quando = datetime.fromisoformat(item["data_ref"])
+        if quando <= agora:
+            continue
+        chave = f"{id_}|{item['data_ref']}|{ant}"
+        if quando - timedelta(minutes=ant) <= agora:
+            if (uid, chave) not in enviados and manda(uid, p["email_avisos"], chave, *mensagem(item)):
+                n += 1
+                print(f"- {rot}: AVISO ENVIADO")
+        elif (uid, chave + "|conf") not in enviados:
+            titulo = f"✔ Lembrete marcado: {item['titulo'][:70]}"
+            texto = (f"Você vai receber um aviso {_rotulo_ant(ant)} antes do leilão "
+                     "(pode atrasar alguns minutos).\n\n" + mensagem(item)[1])
+            if manda(uid, p["email_avisos"], chave + "|conf", titulo, texto):
+                print(f"- {rot}: confirmação enviada (aviso em {quando - timedelta(minutes=ant)})")
+    limite = (datetime.now().astimezone() - timedelta(days=60)).isoformat()
+    sb.apagar("lembretes_enviados", enviado_em=f"lt.{limite}")
+    print(f"{len(favs)} lembrete(s) marcado(s) de {len(ids)} usuário(s); {n} aviso(s) enviado(s).")
+    return n
 
 
 # --------------------------------------------------------------------------------------

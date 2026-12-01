@@ -123,11 +123,16 @@ function ligar() {
     if (fb) {
       const on = !fb.classList.contains("on");
       favoritar(fb.dataset.fav, on).then((res) => {
-        if (on && res && res.motivo === "sem_token" && !sessionStorage.getItem("aviso_token")) {
+        if (on && res && res.motivo === "sem_login" && !sessionStorage.getItem("aviso_token")) {
+          sessionStorage.setItem("aviso_token", "1");
+          toast(`♥ Salvo só neste navegador. <a href="#" id="t-cfg">Entre ou crie uma conta grátis</a> para guardar seus favoritos em qualquer aparelho e receber lembretes.`);
+          $("#t-cfg")?.addEventListener("click", ev => { ev.preventDefault(); $("#toast").hidden = true; window.Conta.abrir("cadastrar"); });
+        } else if (on && res && res.motivo === "sem_token" && !sessionStorage.getItem("aviso_token")) {
           sessionStorage.setItem("aviso_token", "1");
           toast(`♥ Salvo só neste navegador. <a href="#" id="t-cfg">Configure o token do GitHub</a> para sincronizar e receber lembretes por e-mail.`);
           $("#t-cfg")?.addEventListener("click", ev => { ev.preventDefault(); $("#toast").hidden = true; abrirConfig(); });
-        } else if (res && res.ok === false && res.motivo !== "sem_token") toast("✘ Não salvou no GitHub: " + esc(res.motivo) + " (ficou salvo neste navegador)");
+        } else if (res && res.ok === false && !["sem_token", "sem_login"].includes(res.motivo))
+          toast("✘ Não salvou " + (window.Conta ? "na sua conta" : "no GitHub") + ": " + esc(res.motivo) + " (ficou salvo neste navegador)");
         fb.classList.toggle("on", on); fb.textContent = on ? "♥" : "♡";
         if (!on) fb.parentNode.querySelector(".sino")?.remove();
         if (!on && estado.fav === "1") recarregar();
@@ -405,10 +410,13 @@ async function abrirLote(id) {
     const c = document.querySelector(`.card[data-id="${CSS.escape(l.id)}"] .fav-btn`);
     if (c) { c.classList.toggle("on", fav); c.textContent = fav ? "♥" : "♡"; }
     const cfg = await (await fetch("/api/lembretes/config")).json();
-    if (res && res.ok === false && res.motivo !== "sem_token") $("#lb-msg").textContent = "✘ não salvou no GitHub: " + res.motivo;
+    if (res && res.ok === false && !["sem_token", "sem_login"].includes(res.motivo))
+      $("#lb-msg").textContent = "✘ não salvou " + (cfg.contas ? "na sua conta: " : "no GitHub: ") + res.motivo;
+    else if (cfg.contas && !cfg.token) $("#lb-msg").insertAdjacentHTML("beforeend", ` · salvo só neste navegador${ant ? " — o lembrete NÃO será enviado" : ""}. <a href="#" id="lb-cfg">Entre ou crie uma conta</a> para guardar e receber lembretes`);
     else if (cfg.estatico && !cfg.token) $("#lb-msg").insertAdjacentHTML("beforeend", ` · salvo só neste navegador${ant ? " — o lembrete NÃO será enviado" : ""}. <a href="#" id="lb-cfg">Configurar o token</a> para sincronizar e receber lembretes`);
-    else if (cfg.estatico && ant && ant < 180) $("#lb-msg").textContent += " · o GitHub pode atrasar até ~1 h; prefira 3 h ou mais";
+    else if (cfg.estatico && ant && ant < 180) $("#lb-msg").textContent += " · o aviso pode atrasar até ~1 h; prefira 3 h ou mais";
     else if (cfg.estatico && ant) $("#lb-msg").textContent += " · um e-mail de confirmação chega em alguns minutos";
+    if (cfg.contas && !cfg.token) { $("#lb-cfg")?.addEventListener("click", e => { e.preventDefault(); window.Conta.abrir("entrar"); }); return; }
     else if (ant && !cfg.algum_celular) $("#lb-msg").textContent += " · configure o e-mail em Lembretes, no topo";
     $("#lb-cfg")?.addEventListener("click", e => { e.preventDefault(); abrirConfig(); });
   };
@@ -512,7 +520,8 @@ async function contarFav() {
     const f = await (await fetch("/api/favoritos")).json();
     const soLocal = window.FavsGitHub && window.FavsGitHub.temPendentes();
     $("#nFav").textContent = f.length ? `(${f.length}${soLocal ? " · só neste navegador" : ""})` : "";
-    $("#nFav").title = soLocal ? "Ainda não enviados ao GitHub: configure o token no 🔔 do topo" : "";
+    $("#nFav").title = !soLocal ? "" : window.Conta ? "Entre na sua conta para guardar estes favoritos"
+      : "Ainda não enviados ao GitHub: configure o token no 🔔 do topo";
   } catch (e) { /* */ }
 }
 function configEstatico(c) {
@@ -560,6 +569,7 @@ function configEstatico(c) {
   $("#cfg-sair")?.addEventListener("click", () => { localStorage.removeItem("gh_token"); $("#cfg-msg").textContent = "token removido deste navegador"; });
 }
 async function abrirConfig() {
+  if (window.Conta) { window.Conta.abrir(); return; }
   if (window.MODO_ESTATICO) { configEstatico(await (await fetch("/api/lembretes/config")).json()); $("#cfg").showModal(); return; }
   const c = await (await fetch("/api/lembretes/config")).json();
   $("#cfg-user").value = c.email_usuario || "";
@@ -818,6 +828,7 @@ async function status() {
     $("#sub").title = s.fontes.map(f => `${f.fonte}: ${f.ok ? f.n + " lotes" : "ERRO " + f.erro}`).join("\n");
   } catch (e) { /* ignora */ }
 }
+window.addEventListener("favs:mudou", () => recarregar());  // entrou/saiu da conta
 lerURL();
 sincronizarControles();
 ligar();

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -50,17 +51,34 @@ def exportar(caminho_banco, saida: Path, repo: str = "") -> dict:
     for p, conteudo in pedacos.items():
         _grava(saida / "dados" / "det" / f"{p}.json", conteudo)
     st = banco.status(con)
+    # Com contas de usuário (Supabase), o nome do repositório não vai para o site: ele só serve ao modo antigo
+    # (favoritos.json gravado com token do GitHub).
+    sb_url, sb_anon = os.environ.get("SUPABASE_URL", "").strip(), os.environ.get("SUPABASE_ANON", "").strip()
+    contas = bool(sb_url and sb_anon)
+    if contas:
+        repo = ""
     meta = {"gerado_em": datetime.now().isoformat(timespec="seconds"), "ativos": len(rows),
             "fontes": st["fontes"], "repo": repo}
     _grava(saida / "dados" / "meta.json", meta)
     # páginas: mesmo front-end do site local + camada que responde a "API" no próprio navegador
-    for arq in ("app.js", "estilo.css", "api_local.js"):
+    for arq in ("app.js", "estilo.css", "api_local.js", "auth.js"):
         shutil.copy2(WEB / arq, saida / arq)
+    contato = os.environ.get("SITE_CONTATO", "").strip() or "use a opção Excluir minha conta, em Minha conta"
+    for arq in ("termos.html", "privacidade.html"):
+        txt = (WEB / arq).read_text(encoding="utf-8")
+        txt = txt.replace("{{DATA}}", datetime.now().strftime("%d/%m/%Y")).replace("{{CONTATO}}", contato)
+        (saida / arq).write_text(txt, encoding="utf-8")
+    cfg = {"MODO_ESTATICO": True, "REPO": repo}
+    scripts = ""
+    if contas:  # a anon key é pública por natureza; a segurança vem do RLS (supabase/schema.sql)
+        cfg.update(SUPABASE_URL=sb_url, SUPABASE_ANON=sb_anon, SUPABASE_GOOGLE=os.environ.get("SUPABASE_GOOGLE") == "1")
+        scripts = ('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>\n'
+                   '<script src="auth.js"></script>\n')
     html = (WEB / "index.html").read_text(encoding="utf-8")
     html = html.replace('href="/static/estilo.css"', 'href="estilo.css"')
     html = html.replace('<script src="/static/app.js"></script>',
-                        f'<script>window.MODO_ESTATICO = true; window.REPO = {json.dumps(repo)};</script>\n'
-                        '<script src="api_local.js"></script>\n<script src="app.js"></script>')
+                        "<script>" + " ".join(f"window.{k} = {json.dumps(v)};" for k, v in cfg.items()) + "</script>\n"
+                        + scripts + '<script src="api_local.js"></script>\n<script src="app.js"></script>')
     (saida / "index.html").write_text(html, encoding="utf-8")
     (saida / ".nojekyll").write_text("", encoding="utf-8")
     return meta

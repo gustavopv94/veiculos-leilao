@@ -31,8 +31,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Site com contas (secret SUPABASE_URL): lembretes de todos os usuários, no e-mail de cada um.
+      # Esta consulta a cada 15 min também evita que o projeto grátis do Supabase seja pausado por inatividade.
+      - name: Lembretes dos usuários (Supabase)
+        id: sb
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          EMAIL_USUARIO: ${{ secrets.EMAIL_USUARIO }}
+          EMAIL_SENHA: ${{ secrets.EMAIL_SENHA }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ "${{ inputs.teste }}" = "true" ]; then echo "usar=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "usar=1" >> "$GITHUB_OUTPUT"
+          pip install -q requests beautifulsoup4 lxml
+          SITE="${SITE_URL:-https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/}"
+          curl -fsSL "${SITE%/}/dados/lista.json" -o /tmp/lista.json
+          python -m veiculos_br lembretes-sb --lista /tmp/lista.json
+
+      # Modo antigo (sem contas): favoritos.json do repositório, e-mail para EMAIL_PARA.
       - name: Há algum lembrete marcado?
         id: tem
+        if: steps.sb.outputs.usar != '1'
         run: |
           if [ "${{ inputs.teste }}" = "true" ]; then echo "sim=1" >> "$GITHUB_OUTPUT"; exit 0; fi
           python3 -c "import json,sys; f=json.load(open('favoritos.json')) if __import__('os').path.exists('favoritos.json') else {}; sys.exit(0 if any(v.get('lembrar') for v in f.values()) else 1)" \
@@ -49,10 +73,12 @@ jobs:
           EMAIL_USUARIO: ${{ secrets.EMAIL_USUARIO }}
           EMAIL_SENHA: ${{ secrets.EMAIL_SENHA }}
           EMAIL_PARA: ${{ secrets.EMAIL_PARA }}
+          SITE_URL: ${{ vars.SITE_URL }}
         run: |
           pip install requests beautifulsoup4 lxml
           if [ "${{ inputs.teste }}" = "true" ]; then python -m veiculos_br lembretes-gh --teste; exit 0; fi
-          curl -fsSL "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/dados/lista.json" -o /tmp/lista.json
+          SITE="${SITE_URL:-https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/}"
+          curl -fsSL "${SITE%/}/dados/lista.json" -o /tmp/lista.json
           python -m veiculos_br lembretes-gh --lista /tmp/lista.json --favoritos favoritos.json --enviados lembretes_enviados.json
 
       - name: Salvar avisos enviados

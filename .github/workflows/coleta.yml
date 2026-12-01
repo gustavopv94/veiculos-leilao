@@ -65,21 +65,42 @@ jobs:
       - name: Coletar todas as fontes
         run: python -m veiculos_br --banco veiculos.db coletar ${{ inputs.fontes && format('--fontes {0}', inputs.fontes) || '' }}
 
+      # Onde publicar: Cloudflare Pages (endereço *.pages.dev, sem o nome do dono) quando os secrets
+      # CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID existem; senão, GitHub Pages como antes.
+      - name: Destino da publicação
+        id: destino
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: echo "cf=$([ -n "$CF" ] && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
+
       - name: Gerar o site
         if: inputs.publicar != false
         env:
           EMAIL_USUARIO: ${{ secrets.EMAIL_USUARIO }}
           EMAIL_SENHA: ${{ secrets.EMAIL_SENHA }}
           EMAIL_PARA: ${{ secrets.EMAIL_PARA }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}       # com estes dois, o site ganha cadastro/login
+          SUPABASE_ANON: ${{ secrets.SUPABASE_ANON }}
+          SUPABASE_GOOGLE: ${{ vars.SUPABASE_GOOGLE }}    # variável "1" mostra o botão Entrar com Google
+          SITE_URL: ${{ vars.SITE_URL }}
+          SITE_CONTATO: ${{ vars.SITE_CONTATO }}
         run: python -m veiculos_br --banco veiculos.db exportar --saida _site --repo "${{ github.repository }}" --avisar
 
+      - name: Publicar no Cloudflare Pages
+        if: inputs.publicar != false && steps.destino.outputs.cf == '1'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy _site --project-name=${{ vars.CLOUDFLARE_PROJETO || 'leiloes-veiculos' }} --branch=main --commit-dirty=true
+
       - uses: actions/upload-pages-artifact@v3
-        if: inputs.publicar != false
+        if: inputs.publicar != false && steps.destino.outputs.cf != '1'
         with:
           path: _site
 
       - id: deploy
-        if: inputs.publicar != false
+        if: inputs.publicar != false && steps.destino.outputs.cf != '1'
         uses: actions/deploy-pages@v4
 
       - name: Registrar a data da coleta

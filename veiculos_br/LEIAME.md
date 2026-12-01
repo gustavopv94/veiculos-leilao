@@ -56,7 +56,34 @@ palavras-chave nos detalhes, no título e na descrição. Confira sempre o edita
   (só precisa do PC ligado): `python -m veiculos_br lembretes --agendar`. Para desligar: `--desagendar`.
 - O horário do leilão vem da última coleta. Rode `coletar` com frequência para pegar remarcações.
 
-### No site online (GitHub Pages)
+### Site online com contas de usuário (grátis: Cloudflare Pages + Supabase)
+
+Qualquer pessoa cria conta, entra e tem os próprios favoritos e lembretes. Enquanto os secrets abaixo não existirem,
+tudo segue no modo antigo (GitHub Pages + `favoritos.json`, descrito na próxima seção).
+
+1. **Endereço sem o seu nome (Cloudflare Pages)**: crie uma conta grátis em cloudflare.com → *Workers & Pages* →
+   *Create* → *Pages* → *Direct Upload*, com um nome neutro (ex.: `leiloes-veiculos` → `leiloes-veiculos.pages.dev`).
+   Em *My Profile → API Tokens*, crie um token com a permissão *Cloudflare Pages: Edit*.
+   No GitHub (*Settings → Secrets and variables → Actions*): secrets `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`;
+   variáveis `CLOUDFLARE_PROJETO` (o nome do projeto) e `SITE_URL` (`https://leiloes-veiculos.pages.dev/`).
+2. **Contas (Supabase)**: crie um projeto grátis em supabase.com (região São Paulo). No *SQL Editor*, cole e rode
+   `supabase/schema.sql`. Em *Authentication → URL Configuration*, coloque o `SITE_URL` em *Site URL* e em *Redirect URLs*.
+   Em *Project Settings → API*, copie a URL e as chaves e crie os secrets `SUPABASE_URL`, `SUPABASE_ANON` (anon/public)
+   e `SUPABASE_SERVICE_KEY` (service_role: **nunca** coloque essa no site).
+   - Opcional: login com Google (*Authentication → Providers → Google*, credenciais grátis do Google Cloud Console)
+     e a variável `SUPABASE_GOOGLE` = `1`.
+   - Recomendado: em *Authentication → SMTP Settings*, use o mesmo Gmail com senha de app (o e-mail padrão do Supabase
+     envia só poucos e-mails de confirmação por hora).
+   - Opcional: variável `SITE_CONTATO` (e-mail que aparece nos termos e na política de privacidade).
+3. Rode a *Coleta* pelo botão *Run workflow*. O site aparece no `.pages.dev` com o botão **Entrar**. Depois, desligue o
+   GitHub Pages do repositório (*Settings → Pages*).
+4. Crie sua conta no site e traga os favoritos antigos (com os secrets do Supabase no ambiente):
+   `python -m veiculos_br importar-favoritos --email seu@email.com`
+5. Lembretes: o `lembretes.yml` roda `lembretes-sb` a cada 15 min e manda o aviso para o e-mail de cada usuário
+   (definido em *Minha conta*), usando `EMAIL_USUARIO`/`EMAIL_SENHA`. Essa consulta também impede que o Supabase grátis
+   pause por inatividade. O Gmail envia até cerca de 500 e-mails por dia.
+
+### No site online (GitHub Pages, modo antigo sem contas)
 
 - Os favoritos ficam em `favoritos.json` do repositório. Sem token, eles ficam salvos **só no navegador**
   (não se perdem ao reabrir) e o contador mostra "só neste navegador"; os lembretes não são enviados.

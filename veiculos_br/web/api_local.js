@@ -1,6 +1,7 @@
 // Versão estática (GitHub Pages): responde às chamadas /api/... no próprio navegador.
-// Os dados vêm de dados/lista.json (+ dados/det/XX.json sob demanda); os favoritos ficam em favoritos.json no
-// repositório do GitHub (gravados com um token pessoal guardado só neste navegador).
+// Os dados vêm de dados/lista.json (+ dados/det/XX.json sob demanda). Favoritos:
+//  - com contas (window.Conta, ver auth.js): tabela "favoritos" do Supabase, de cada usuário;
+//  - sem contas: favoritos.json no repositório do GitHub (gravado com um token guardado só neste navegador).
 (() => {
 "use strict";
 const FACETAS = ["condicao", "uf", "tipo", "fonte", "marca", "origem", "combustivel", "cambio", "cidade"];
@@ -37,7 +38,7 @@ const carregar = (async () => {
 // depois que o GitHub aceita a gravação; ao abrir o site, o arquivo remoto é mesclado COM a fila por cima —
 // assim nada salvo neste navegador se perde (antes o arquivo remoto antigo sobrescrevia tudo).
 const lerLS = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch (e) { return def; } };
-const Favs = {
+const FavsGH = {
   dados: {}, sha: null,
   token() { return localStorage.getItem("gh_token") || ""; },
   repo() { return window.REPO || (META && META.repo) || ""; },
@@ -104,7 +105,69 @@ const Favs = {
     return { ok: true };
   },
 };
-window.FavsGitHub = Favs;
+
+// ------------------------------------------------------------------ favoritos (Supabase, por usuário)
+// Mesma fila "favs_pend" do modo GitHub: sem login, os favoritos ficam neste navegador e sobem no primeiro login.
+const CAMPOS_FAV = ["lembrar", "antecedencia_min", "nota", "criado_em"];
+const FavsSB = {
+  dados: {},
+  logado() { return !!(window.Conta && window.Conta.usuario); },
+  token() { return this.logado() ? "conta" : ""; },
+  pendentes: FavsGH.pendentes, temPendentes: FavsGH.temPendentes, alterar: FavsGH.alterar, aplicarPendentes: FavsGH.aplicarPendentes,
+  daLinha(r) {
+    const o = { ...(r.dados || {}) };
+    for (const c of CAMPOS_FAV) o[c] = r[c];
+    if (o.criado_em) o.criado_em = String(o.criado_em).slice(0, 19);
+    return o;
+  },
+  paraLinha(id, f) {
+    const dados = {};
+    for (const [k, v] of Object.entries(f)) if (!CAMPOS_FAV.includes(k)) dados[k] = v;
+    return { user_id: window.Conta.usuario.id, lote_id: id, lembrar: !!f.lembrar, antecedencia_min: +f.antecedencia_min || 60,
+      nota: String(f.nota || "").slice(0, 500), criado_em: f.criado_em || new Date().toISOString(), alterado_em: new Date().toISOString(), dados };
+  },
+  async carregar() {
+    if (window.Conta) await window.Conta.pronto;
+    if (!this.logado()) { this.dados = this.aplicarPendentes({}); return; }
+    this.dados = lerLS("favs_cache", {});
+    try {
+      const { data, error } = await window.Conta.sb.from("favoritos")
+        .select("lote_id,lembrar,antecedencia_min,nota,dados,criado_em").limit(1000);
+      if (error) throw error;
+      this.dados = this.aplicarPendentes(Object.fromEntries(data.map(r => [r.lote_id, this.daLinha(r)])));
+      localStorage.setItem("favs_cache", JSON.stringify(this.dados));
+    } catch (e) { /* offline: usa o cache */ }
+    if (this.temPendentes()) await this.gravar().catch(() => {});
+  },
+  async gravar() {
+    localStorage.setItem("favs_cache", JSON.stringify(this.dados));
+    if (!this.logado()) return { ok: false, motivo: "sem_login" };
+    const enviadas = this.pendentes();
+    const sobe = Object.entries(enviadas).filter(([, v]) => v).map(([id, v]) => this.paraLinha(id, v));
+    const sai = Object.entries(enviadas).filter(([, v]) => !v).map(([id]) => id);
+    try {
+      const t = window.Conta.sb.from("favoritos");
+      if (sobe.length) { const { error } = await t.upsert(sobe, { onConflict: "user_id,lote_id" }); if (error) throw error; }
+      if (sai.length) { const { error } = await window.Conta.sb.from("favoritos").delete().in("lote_id", sai); if (error) throw error; }
+    } catch (e) { return { ok: false, motivo: (e && e.message) || "sem conexão" }; }
+    const p = this.pendentes();
+    for (const id of Object.keys(enviadas)) if (JSON.stringify(p[id]) === JSON.stringify(enviadas[id])) delete p[id];
+    localStorage.setItem("favs_pend", JSON.stringify(p));
+    return { ok: true };
+  },
+};
+
+const Favs = window.Conta ? FavsSB : FavsGH;
+window.Favs = window.FavsGitHub = Favs;
+if (window.Conta) {
+  // ao sair, apaga deste navegador os favoritos da conta (o próximo a usar o aparelho não os vê)
+  window.addEventListener("conta:saindo", () => { localStorage.removeItem("favs_cache"); localStorage.removeItem("favs_pend"); Favs.dados = {}; });
+  window.addEventListener("conta:mudou", async () => {
+    await carregar;
+    await Favs.carregar();
+    window.dispatchEvent(new CustomEvent("favs:mudou"));
+  });
+}
 
 function marcar(o) {
   const f = Favs.dados[o.id];
@@ -230,8 +293,8 @@ window.fetch = async (input, init = {}) => {
     return json({ id, ...Favs.dados[id], ...r });
   }
   if (rota === "/api/lembretes/config") {
-    return json({ estatico: true, token: !!Favs.token(), repo: Favs.repo(), algum_celular: !!Favs.token(),
-      pendentes: Favs.temPendentes() });
+    return json({ estatico: true, contas: !!window.Conta, token: !!Favs.token(), repo: Favs.repo ? Favs.repo() : "",
+      algum_celular: !!Favs.token(), pendentes: Favs.temPendentes() });
   }
   return json({ detail: "não disponível na versão online" }, 404);
 };

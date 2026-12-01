@@ -185,6 +185,27 @@ dialog::backdrop { background: rgba(5,15,35,.6); }
 .cfg-corpo code { background: var(--chip); padding: 1px 5px; border-radius: 4px; }
 #cfg { width: min(620px, 96vw); }
 
+/* contas (auth.js) */
+.conta-btn { cursor: pointer; background: none; font-family: inherit; padding: 5px 12px; min-height: 36px; }
+.conta-btn .avatar { width: 24px; height: 24px; border-radius: 50%; background: #4d9bff; color: #fff; display: grid; place-items: center;
+  font-size: 12.5px; font-weight: 700; }
+#conta { width: min(440px, 96vw); }
+#conta h3 { margin: 18px 0 4px; font-size: 14px; }
+.ct-campo { display: grid; gap: 4px; margin: 10px 0; font-size: 13px; color: var(--mut); }
+.ct-campo input { width: 100%; padding: 9px 11px; font-size: 14px; color: var(--tx); }
+.ct-campo input:focus { outline: 2px solid var(--ac2); border-color: var(--ac); }
+.ct-links { font-size: 13px; color: var(--mut); margin: 4px 0 0; }
+.ct-motivo { background: var(--ac2); color: var(--tx); padding: 9px 11px; border-radius: 8px; font-size: 13px; }
+.ct-ok { color: var(--c-conservado); }
+.ct-google { width: 100%; display: flex; justify-content: center; gap: 8px; padding: 10px; font-weight: 600; margin-top: 8px; }
+.ct-google b { color: #4285f4; }
+.ct-ou { display: flex; align-items: center; gap: 10px; color: var(--mut); font-size: 12px; margin: 12px 0 0; }
+.ct-ou::before, .ct-ou::after { content: ""; flex: 1; border-top: 1px solid var(--ln); }
+.ct-mais { border-top: 1px solid var(--ln); padding: 10px 0 0; margin-top: 10px; }
+.ct-mais summary { cursor: pointer; color: var(--ac); font-size: 13.5px; font-weight: 600; }
+.ct-perigo { color: var(--c-sucata); border-color: var(--c-sucata); }
+@media (max-width: 900px) { .ct-campo input { font-size: 16px; } .topo .conta-btn { display: inline-flex; padding: 5px 10px; } }
+
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50; max-width: min(560px, 92vw);
   background: var(--tx); color: var(--card); padding: 10px 14px; border-radius: 10px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
 .toast a { color: inherit; font-weight: 600; }
