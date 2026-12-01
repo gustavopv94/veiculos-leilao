@@ -8,6 +8,8 @@ from datetime import datetime
 
 from leiloes_mg import M_DETRAN, M_GOV, M_JUDICIAL, Lote, num_br, sem_acento
 
+from . import localidade
+
 # ordem do "pior" para o "melhor" — quando há sinais conflitantes vale o pior
 CONDICOES = ["Sucata", "Grande monta", "Média monta", "Pequena monta", "Sinistrado", "Conservado", "Não informado"]
 TIPOS = ["Carro / utilitário", "Moto", "Caminhão / reboque", "Ônibus", "Trator / máquina", "Outros"]
@@ -218,22 +220,32 @@ def id_lote(chave_fonte: str, l: Lote) -> str:
     return f"{chave_fonte}:{base}"
 
 
+# imagens genéricas de "sem foto" / "em preparação" que algumas fontes põem no lugar da foto
+_RE_FOTO_GENERICA = re.compile(r"preparacao\.\w+$|sem[-_]?imagem|sem[-_]?foto|no[-_]image|placeholder", re.I)
+
+
+def fotos_reais(l: Lote) -> list[str]:
+    return [u for u in l.fotos if u and not _RE_FOTO_GENERICA.search(u)]
+
+
 def para_linha(chave_fonte: str, l: Lote, agora: str) -> dict:
     fab, mod = anos(l)
     marca, modelo = marca_modelo(l)
     final = _det(l, "Final placa", "Final da placa")
+    cidade, uf = localidade.limpa(l.cidade, l.uf)
+    fotos = fotos_reais(l)
     return {
         "id": id_lote(chave_fonte, l), "fonte": l.fonte, "fonte_chave": chave_fonte, "titulo": l.titulo[:300],
         "link": l.link, "marca": marca, "modelo": modelo, "ano_fab": fab, "ano_modelo": mod,
         "km": quilometragem(l), "condicao": condicao(l), "combustivel": combustivel(l), "cambio": cambio(l),
         "cor": _limpa_valor(_det(l, "Cor")), "final_placa": (re.search(r"\d", final) or [""])[0] if final else "",
-        "tipo": tipo(l), "origem": origem(l), "modalidade": l.modalidade, "uf": (l.uf or "").upper(),
-        "cidade": l.cidade, "endereco": l.endereco, "valor_avaliacao": l.valor_avaliacao,
+        "tipo": tipo(l), "origem": origem(l), "modalidade": l.modalidade, "uf": uf,
+        "cidade": cidade, "endereco": l.endereco, "valor_avaliacao": l.valor_avaliacao,
         "valor_minimo": l.valor_minimo, "lance_atual": l.lance_atual, "preco_ref": l.preco_ref,
         "desconto": l.desconto, "data_ref": l.data_ref, "data_encerramento": l.data_encerramento,
         "status": l.status, "comitente": l.comitente, "leiloeiro": l.leiloeiro,
-        "modalidade_original": l.modalidade_original, "foto": l.fotos[0] if l.fotos else "",
-        "fotos": json.dumps(l.fotos[:40], ensure_ascii=False),
+        "modalidade_original": l.modalidade_original, "foto": fotos[0] if fotos else "",
+        "fotos": json.dumps(fotos[:40], ensure_ascii=False),
         "detalhes": json.dumps(l.detalhes, ensure_ascii=False),
         "pracas": json.dumps(l.pracas, ensure_ascii=False, default=str),
         "documentos": json.dumps(l.documentos, ensure_ascii=False),
@@ -241,18 +253,69 @@ def para_linha(chave_fonte: str, l: Lote, agora: str) -> dict:
     }
 
 
-def relatorio_preenchimento(linhas: list[dict]) -> str:
-    campos = ("ano_modelo", "km", "condicao", "marca", "uf", "preco_ref", "foto")
+# Critérios do relatório de qualidade: um campo só conta se o VALOR for utilizável, não apenas não-vazio.
+_NAO_MARCA = {"TRATOR", "BICICLETA", "EMBARCACAO", "REBOQUE", "TRUCK", "EQUIPAMENTOS", "BR", "GT", "IMP", "SEMI",
+              "CARRETA", "MOTO", "ONIBUS", "CAMINHAO", "OUTROS", "DIVERSOS", "SUCATA", "LOTE", "VEICULO"}
+_RE_END_VAZIO = re.compile(r"^(ver edital|fora do patio|a definir|sem informa|nao informa)", re.I)
+
+
+def _ano_ok(r):
+    return isinstance(r.get("ano_modelo"), int) and 1950 <= r["ano_modelo"] <= datetime.now().year + 1
+
+
+def _km_ok(r):
+    return isinstance(r.get("km"), int) and 10 <= r["km"] <= 1_500_000
+
+
+def _marca_ok(r):
+    m = (r.get("marca") or "").strip()
+    return bool(m) and m not in _NAO_MARCA and len(m.split()) <= 2
+
+
+def _end_ok(r):
+    e = (r.get("endereco") or "").strip()
+    return len(e) >= 5 and not _RE_END_VAZIO.match(_txt(e))
+
+
+def _preco_ok(r):
+    return (r.get("preco_ref") or 0) > 100   # R$ 10 / 50 / 100 costumam ser lance simbólico ou incremento
+
+
+def _foto_ok(r):
+    f = r.get("foto") or ""
+    return f.startswith("http") and not _RE_FOTO_GENERICA.search(f)
+
+
+CRITERIOS = {
+    "ano": ("ano_modelo entre 1950 e o ano que vem", _ano_ok),
+    "km": ("quilometragem entre 10 e 1.500.000", _km_ok),
+    "condicao": ("condição diferente de 'Não informado'", lambda r: r.get("condicao") not in (None, "", "Não informado")),
+    "marca": ("marca reconhecível (não 'TRATOR', 'REBOQUE'...; até 2 palavras)", _marca_ok),
+    "cidade/UF": ("município + UF que existem na lista do IBGE", lambda r: localidade.valida(r.get("cidade"), r.get("uf"))),
+    "só UF": ("ao menos a UF válida (mesmo sem cidade)", lambda r: r.get("uf") in localidade.UFS),
+    "endereço": ("endereço do pátio/local preenchido (não 'ver edital')", _end_ok),
+    "preço": ("preço de referência acima de R$ 100", _preco_ok),
+    "foto": ("foto real (não imagem genérica de 'sem foto')", _foto_ok),
+}
+
+
+def relatorio_preenchimento(linhas: list[dict], legenda: bool = True) -> str:
+    """Percentual de lotes com valor VÁLIDO em cada campo, por fonte (critérios em CRITERIOS)."""
+    campos = list(CRITERIOS)
+    larg = max(10, *(len(c) + 2 for c in campos))
     por_fonte: dict[str, list[dict]] = {}
     for r in linhas:
         por_fonte.setdefault(r["fonte"], []).append(r)
-    out = [f"{'fonte':<26}{'lotes':>7}  " + "".join(f"{c:>11}" for c in campos)]
-    for f, rs in sorted(por_fonte.items(), key=lambda kv: -len(kv[1])):
-        cel = []
-        for c in campos:
-            ok = sum(1 for r in rs if r[c] not in (None, "", "Não informado"))
-            cel.append(f"{100 * ok / len(rs):>10.0f}%")
-        out.append(f"{f[:25]:<26}{len(rs):>7}  " + "".join(cel))
+    grupos = sorted(por_fonte.items(), key=lambda kv: -len(kv[1])) + [("TOTAL", linhas)]
+    out = [f"{'fonte':<24}{'lotes':>7} " + "".join(f"{c:>{larg}}" for c in campos)]
+    for f, rs in grupos:
+        if f == "TOTAL":
+            out.append("-" * len(out[0]))
+        cel = [f"{100 * sum(1 for r in rs if CRITERIOS[c][1](r)) / len(rs):>{larg - 1}.0f}%" for c in campos]
+        out.append(f"{f[:23]:<24}{len(rs):>7} " + "".join(cel))
+    if legenda:
+        out.append("\nCritérios (o campo só conta se o valor for utilizável):")
+        out += [f"  {c:<10} {d}" for c, (d, _) in CRITERIOS.items()]
     return "\n".join(out)
 
 

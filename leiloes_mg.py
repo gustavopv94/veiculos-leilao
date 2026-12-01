@@ -1503,6 +1503,7 @@ class Detran(Fonte):
 PALACIO = "https://www.palaciodosleiloes.com.br/site/"
 PALACIO_AJAX = PALACIO + "camada_ajax/coluna_esquerda_m_home.php"
 PALACIO_ENDERECOS = {"juatuba": "BR-262, km 375, Juatuba/MG"}
+PALACIO_UF = {"juatuba": "MG", "cajamar": "SP", "salvador": "BA"}  # pátios; outro local -> UF vazia (deduzida da cidade)
 
 
 def _palacio_opcoes(html: str) -> list[tuple[str, str]]:
@@ -1539,7 +1540,7 @@ def parse_palacio_lista(html: str) -> list[Lote]:
         l = Lote(fonte="Palácio dos Leilões", categoria=VEICULOS, modalidade=M_EXTRA,
                  modalidade_original=f"Palácio dos Leilões – leilão {cod_leilao}",
                  titulo=modelo or f"Lote {num_lote}", link=f"{PALACIO}lotem.php?cl={cod_lote}", id_fonte=cod_lote,
-                 tipo=tipo_veiculo(modelo), cidade=local if local.lower() != "externo" else "",
+                 tipo=tipo_veiculo(modelo), cidade=local if local.lower() != "externo" else "", uf=PALACIO_UF.get(local.lower(), ""),
                  endereco=PALACIO_ENDERECOS.get(local.lower(), "Fora do pátio (ver edital)" if local.lower() == "externo" else local),
                  comitente=comitente, data_encerramento=fmt_data(parse_data(data)))
         if "inicial" in rot_valor.lower():
