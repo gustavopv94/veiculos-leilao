@@ -830,7 +830,7 @@ function abrirCalc(pre = {}, alvo = null) {
   $("#fp-tipo").value = /moto/i.test(pre.tipo || "") ? "motos" : /caminh/i.test(pre.tipo || "") ? "caminhoes" : "carros";
   calcRender();
   const c = $(".calc-corpo");
-  $("#calc-taxas-sec").open = !alvo || Object.keys(pref.taxas).length > 0;
+  $("#calc-taxas-sec").open = true;  // taxas sempre abertas ao abrir a calculadora
   if (alvo) { alvo.append(c); c.classList.add("embutida"); }
   else { devolverCalc(); $("#calc").showModal(); $("#calc").focus({ preventScroll: true }); $("#calc").scrollTop = 0; }
   fipeMarcas();
