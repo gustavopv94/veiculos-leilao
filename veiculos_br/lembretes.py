@@ -344,7 +344,9 @@ class Supabase:
         if not (self.url and chave):
             raise SystemExit("Defina SUPABASE_URL e SUPABASE_SERVICE_KEY (secrets do repositório).")
         self.s = requests.Session()
-        self.s.headers.update({"apikey": chave, "Authorization": f"Bearer {chave}", "Content-Type": "application/json"})
+        self.s.headers.update({"apikey": chave, "Content-Type": "application/json"})
+        if chave.startswith("ey"):  # chave antiga (JWT service_role); as novas sb_secret_... vão só no apikey
+            self.s.headers["Authorization"] = f"Bearer {chave}"
 
     def get(self, tabela: str, **params) -> list[dict]:
         out, ini = [], 0

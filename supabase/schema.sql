@@ -84,6 +84,15 @@ create table if not exists public.lembretes_enviados (
 );
 alter table public.lembretes_enviados enable row level security;  -- sem policies: o site não lê nem grava
 
+-- ------------------------------------------------------------------ permissões da API (projetos novos não expõem tabelas sozinhos)
+-- O RLS acima continua decidindo QUAIS linhas cada um vê; estes GRANTs só liberam as tabelas na API.
+revoke all on public.perfis, public.favoritos, public.buscas_salvas, public.lembretes_enviados from anon;
+grant select, update                 on public.perfis        to authenticated;
+grant select, insert, update, delete on public.favoritos     to authenticated;
+grant select, insert, update, delete on public.buscas_salvas to authenticated;
+grant all on public.perfis, public.favoritos, public.buscas_salvas, public.lembretes_enviados to service_role;
+grant usage on all sequences in schema public to authenticated, service_role;
+
 -- ------------------------------------------------------------------ excluir a própria conta (LGPD)
 create or replace function public.excluir_minha_conta() returns void
 language plpgsql security definer set search_path = public as $$
