@@ -60,6 +60,7 @@ jobs:
           SUPABASE_GOOGLE: ${{ vars.SUPABASE_GOOGLE }}
           SITE_URL: ${{ vars.SITE_URL }}
           SITE_CONTATO: ${{ vars.SITE_CONTATO }}
+          SITE_PARCEIROS: ${{ vars.SITE_PARCEIROS }}
         run: python -m veiculos_br exportar --dados-de "${{ vars.SITE_URL }}" --saida _site --repo "${{ github.repository }}"
 
       - name: Publicar no Cloudflare Pages

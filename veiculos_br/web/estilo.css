@@ -306,6 +306,12 @@ dialog.det { width: min(1340px, 96vw); max-height: 94vh; overflow: auto; overscr
 .d-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .d-docs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .d-rodape { margin: 14px 0 0; }
+/* links de parceiros (afiliados): uma linha de texto, sem destaque */
+.parceiros { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 14px 0 0; padding-top: 10px;
+  border-top: 1px solid var(--ln); font-size: 12px; color: var(--mut); }
+.parceiros > span { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.parceiros a { color: var(--mut); text-decoration: underline; text-decoration-color: var(--ln); text-underline-offset: 2px; }
+.parceiros a:hover { color: var(--ac); text-decoration-color: currentColor; }
 .d-dir { border: 1px solid var(--ln); border-radius: 14px; padding: 18px; background: var(--card); }
 
 /* ------------------------------------------------------------- calculadora (janela ou embutida no detalhe) */

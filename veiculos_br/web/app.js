@@ -319,6 +319,18 @@ function cartaoDet(id, icone, titulo, corpo, aberto, extra = "") {
     <summary>${ic(icone)}<span>${titulo}</span>${ic("baixo")}</summary><div class="d-card-corpo">${corpo}</div></details>`;
 }
 
+// Links de parceiros (afiliados), vindos de window.PARCEIROS: discretos, só texto, marcados como "Parceiros"
+function parceiros(onde, l = {}) {
+  const lista = (window.PARCEIROS || []).filter(p => p.onde === onde || p.onde === "ambos");
+  if (!lista.length) return "";
+  const dados = { marca: l.marca, modelo: l.modelo, ano: l.ano_modelo || l.ano_fab, placa: l.final_placa };
+  const links = lista.map(p => {
+    const url = p.url.replace(/\{(marca|modelo|ano|placa)\}/g, (_, k) => encodeURIComponent(dados[k] ?? ""));
+    return /^https?:\/\//.test(url) ? `<a href="${esc(url)}" target="_blank" rel="sponsored noopener">${esc(p.rotulo)} ↗</a>` : "";
+  }).filter(Boolean).join("");
+  return links ? `<div class="parceiros"><span>Parceiros</span>${links}</div>` : "";
+}
+
 async function abrirLote(id) {
   const r = await fetch("/api/lotes/" + encodeURIComponent(id));
   const l = r.ok ? await r.json() : null;
@@ -447,6 +459,7 @@ async function abrirLote(id) {
         <nav class="d-abas" role="tablist">${abas.map(([k, i, t], n) =>
           `<button role="tab" data-aba="${k}" class="${n ? "" : "on"}" aria-selected="${!n}">${ic(i)}<span>${t}</span></button>`).join("")}</nav>
         ${abas.map(([k], n) => `<div class="d-aba" data-painel="${k}" ${n ? "hidden" : ""}>${paineis[k]}</div>`).join("")}
+        ${parceiros("lote", l)}
         <p class="aviso d-rodape">Dados copiados de ${esc(l.fonte)} em ${esc((l.visto_em || "").replace("T", " "))}. Confira sempre o edital e a página oficial antes de dar lance.</p>
       </div>
       <aside class="d-dir pc" id="d-calc"></aside>
@@ -827,6 +840,8 @@ function abrirCalc(pre = {}, alvo = null) {
   $("#calc-veiculo").innerHTML = pre.titulo ? `${pre.foto ? `<img src="${esc(pre.foto)}" alt="" onerror="this.remove()">` : ""}
     <div><b>${esc(pre.titulo)}</b>${pre.fonte ? `<small>${esc(pre.fonte)}</small>` : ""}</div>` : "";
   $("#calc-msg").textContent = "";
+  // embutida no detalhe do lote (PC), os parceiros já aparecem no próprio detalhe: não repete
+  $("#calc-parc").innerHTML = alvo ? "" : parceiros("calc", { marca: pre.marca, modelo: pre.modelo, ano_modelo: pre.ano });
   $("#fp-tipo").value = /moto/i.test(pre.tipo || "") ? "motos" : /caminh/i.test(pre.tipo || "") ? "caminhoes" : "carros";
   calcRender();
   const c = $(".calc-corpo");
@@ -852,7 +867,7 @@ function ligarCalc() {
   mqPC.addEventListener("change", () => {  // janela redimensionada com o detalhe aberto
     if (!$("#modal").open || !detPre) return;
     if (mqPC.matches && !$("#calc").open) {
-      if (calcCtx.id === detPre.id) { $("#d-calc").append($(".calc-corpo")); $(".calc-corpo").classList.add("embutida"); }
+      if (calcCtx.id === detPre.id) { $("#d-calc").append($(".calc-corpo")); $(".calc-corpo").classList.add("embutida"); $("#calc-parc").innerHTML = ""; }
       else abrirCalc(detPre, $("#d-calc"));
     } else if (!mqPC.matches) devolverCalc();
   });

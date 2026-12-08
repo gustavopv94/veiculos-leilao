@@ -83,6 +83,9 @@ def paginas(saida: Path, repo: str = "") -> None:
         txt = txt.replace("{{DATA}}", datetime.now().strftime("%d/%m/%Y")).replace("{{CONTATO}}", contato)
         (saida / arq).write_text(txt, encoding="utf-8")
     cfg = {"MODO_ESTATICO": True, "REPO": repo}
+    parceiros = _parceiros()
+    if parceiros:
+        cfg["PARCEIROS"] = parceiros
     scripts = ""
     if contas:  # a anon key é pública por natureza; a segurança vem do RLS (supabase/schema.sql)
         cfg.update(SUPABASE_URL=sb_url, SUPABASE_ANON=sb_anon, SUPABASE_GOOGLE=os.environ.get("SUPABASE_GOOGLE") == "1")
@@ -91,7 +94,7 @@ def paginas(saida: Path, repo: str = "") -> None:
     html = (WEB / "index.html").read_text(encoding="utf-8")
     html = html.replace('href="/static/estilo.css"', 'href="estilo.css"')
     html = html.replace('<script src="/static/app.js"></script>',
-                        "<script>" + " ".join(f"window.{k} = {json.dumps(v)};" for k, v in cfg.items()) + "</script>\n"
+                        "<script>" + " ".join(f"window.{k} = {json.dumps(v)};" for k, v in cfg.items()).replace("</", "<\\/") + "</script>\n"
                         + scripts + '<script src="api_local.js"></script>\n<script src="app.js"></script>')
     (saida / "index.html").write_text(html, encoding="utf-8")
     (saida / ".nojekyll").write_text("", encoding="utf-8")
@@ -127,6 +130,30 @@ def site_sem_coleta(url_site: str, saida: Path, repo: str = "") -> dict:
         raise RuntimeError("o site no ar não tem lotes — rode a coleta")
     paginas(saida, meta.get("repo") or repo)
     return meta
+
+
+def _parceiros() -> list:
+    """Links de afiliados (variável SITE_PARCEIROS, JSON): [{"rotulo": "...", "url": "https://...", "onde": "lote|calc|ambos"}].
+    Na url, {marca}, {modelo}, {ano} e {placa} (final da placa) são trocados pelos dados do lote. Inválido = ignorado."""
+    bruto = os.environ.get("SITE_PARCEIROS", "").strip()
+    if not bruto:
+        return []
+    try:
+        itens = json.loads(bruto)
+    except ValueError as e:
+        print(f"SITE_PARCEIROS ignorada (JSON inválido): {e}")
+        return []
+    ok = []
+    for p in itens if isinstance(itens, list) else []:
+        if not isinstance(p, dict):
+            continue
+        rot, url = str(p.get("rotulo", "")).strip(), str(p.get("url", "")).strip()
+        onde = str(p.get("onde", "ambos")).strip() or "ambos"
+        if rot and url.startswith(("https://", "http://")) and onde in ("lote", "calc", "ambos"):
+            ok.append({"rotulo": rot[:60], "url": url, "onde": onde})
+        else:
+            print(f"SITE_PARCEIROS: item ignorado {p!r}")
+    return ok[:4]
 
 
 def _grava(caminho: Path, obj):

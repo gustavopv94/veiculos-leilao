@@ -75,6 +75,10 @@ tudo segue no modo antigo (GitHub Pages + `favoritos.json`, descrito na próxima
    - Recomendado: em *Authentication → SMTP Settings*, use o mesmo Gmail com senha de app (o e-mail padrão do Supabase
      envia só poucos e-mails de confirmação por hora).
    - Opcional: variável `SITE_CONTATO` (e-mail que aparece nos termos e na política de privacidade).
+   - Opcional: variável `SITE_PARCEIROS` com links de afiliados, que aparecem como uma linha discreta "Parceiros" no
+     detalhe do lote (`"onde": "lote"`), na calculadora (`"calc"`) ou nos dois (`"ambos"`). Até 4 links. Na `url`,
+     `{marca}`, `{modelo}`, `{ano}` e `{placa}` (final da placa) são trocados pelos dados do lote. Exemplo:
+     `[{"rotulo":"Consultar histórico do veículo","url":"https://exemplo.com/?afiliado=123","onde":"ambos"}]`
 3. Rode a *Coleta* pelo botão *Run workflow*. O site aparece no `.pages.dev` com o botão **Entrar**. Depois, desligue o
    GitHub Pages do repositório (*Settings → Pages*).
 4. Crie sua conta no site e traga os favoritos antigos (com os secrets do Supabase no ambiente):
