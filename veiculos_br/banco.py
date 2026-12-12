@@ -170,6 +170,19 @@ def montar_where(f: dict, ignorar: str = "") -> tuple[str, list]:
         agora = datetime.now()
         cond.append("l.data_ref >= ? AND l.data_ref <= ?")
         args += [agora.isoformat(timespec="seconds"), (agora + timedelta(days=v)).isoformat(timespec="seconds")]
+    if ignorar != "data" and (d := (f.get("data") or "").strip()):
+        hoje = datetime.now().date()
+        if d == "sem":
+            cond.append("COALESCE(l.data_ref,'')=''")
+        elif m := re.fullmatch(r"ate(\d+)", d):
+            cond.append("substr(l.data_ref,1,10) BETWEEN ? AND ?")
+            args += [hoje.isoformat(), (hoje + timedelta(days=int(m[1]))).isoformat()]
+        elif m := re.fullmatch(r"mais(\d+)", d):
+            cond.append("substr(l.data_ref,1,10) > ?")
+            args.append((hoje + timedelta(days=int(m[1]))).isoformat())
+        elif re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
+            cond.append("substr(l.data_ref,1,10) = ?")
+            args.append(d)
     if str(f.get("so_foto", "")) in ("1", "true"):
         cond.append("COALESCE(l.foto,'') <> ''")
     if str(f.get("com_km", "")) in ("1", "true"):
@@ -199,10 +212,34 @@ def facetas(con, f: dict) -> dict:
         rows = con.execute(f"SELECT COALESCE(l.{col},'') v, COUNT(*) n FROM lotes l WHERE {where} "
                            f"GROUP BY v ORDER BY n DESC LIMIT {lim}", args).fetchall()
         out[chave] = [{"v": r["v"] or "(vazio)", "n": r["n"]} for r in rows]
+    where, args = montar_where(f, ignorar="data")
+    dias = {r["d"]: r["n"] for r in con.execute(
+        f"SELECT substr(COALESCE(l.data_ref,''),1,10) d, COUNT(*) n FROM lotes l WHERE {where} GROUP BY d", args)}
+    out["data"] = opcoes_data(dias)
     where, args = montar_where(f)
     r = con.execute(f"SELECT MIN(COALESCE(ano_modelo,ano_fab)) a0, MAX(COALESCE(ano_modelo,ano_fab)) a1, "
                     f"MAX(km) k1, MAX(preco_ref) p1 FROM lotes l WHERE {where}", args).fetchone()
     out["faixas"] = dict(r)
+    return out
+
+
+DATA_DIAS = 7                     # datas exatas: hoje e os 6 dias seguintes
+DATA_FAIXAS = (15, 30, 60, 90)    # depois: "até N dias" (contando de hoje) e "mais de 90 dias"
+
+
+def opcoes_data(por_dia: dict) -> list[dict]:
+    """{'2026-12-12': 30, '': 5, ...} -> opções do filtro de data com contagem (igual ao api_local.js)."""
+    hoje = datetime.now().date()
+    out = []
+    for i in range(DATA_DIAS):
+        d = (hoje + timedelta(days=i)).isoformat()
+        if por_dia.get(d):
+            out.append({"v": d, "n": por_dia[d]})
+    lim = lambda n: (hoje + timedelta(days=n)).isoformat()  # noqa: E731
+    for n in DATA_FAIXAS:
+        out.append({"v": f"ate{n}", "n": sum(q for d, q in por_dia.items() if d and hoje.isoformat() <= d <= lim(n))})
+    out.append({"v": f"mais{DATA_FAIXAS[-1]}", "n": sum(q for d, q in por_dia.items() if d > lim(DATA_FAIXAS[-1]))})
+    out.append({"v": "sem", "n": por_dia.get("", 0)})
     return out
 
 

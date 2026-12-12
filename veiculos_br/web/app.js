@@ -6,7 +6,7 @@ const brl = v => v == null ? "" : v.toLocaleString("pt-BR", { style: "currency",
 const num = v => v == null ? "" : Number(v).toLocaleString("pt-BR");
 
 const MULTI = ["condicao", "uf", "tipo", "origem", "combustivel", "cambio", "fonte"];  // vários valores, separados por |
-const SIMPLES = ["q", "cidade", "marca", "modelo", "preco_min", "preco_max", "ano_min", "ano_max", "km_min", "km_max", "dias", "ordem"];
+const SIMPLES = ["q", "cidade", "marca", "modelo", "preco_min", "preco_max", "ano_min", "ano_max", "km_min", "km_max", "dias", "data", "ordem"];
 const BOOL = { sem_km: "1", so_foto: "", fav: "" };  // valor padrão
 const ORDEM_COND = ["Sucata", "Grande monta", "Média monta", "Pequena monta", "Sinistrado", "Conservado", "Não informado"];
 const CLASSE_COND = { "Sucata": "sucata", "Grande monta": "grande", "Média monta": "media", "Pequena monta": "pequena",
@@ -48,7 +48,8 @@ function opcoesAno() {
 }
 function sincronizarControles() {
   if (!$("#ano_min").options.length) opcoesAno();
-  for (const k of ["q", "modelo", "preco_min", "preco_max", "ano_min", "ano_max", "km_min", "km_max", "dias", "ordem"]) $("#" + k).value = estado[k];
+  for (const k of ["q", "modelo", "preco_min", "preco_max", "ano_min", "ano_max", "km_min", "km_max", "ordem"]) $("#" + k).value = estado[k];
+  $("#f-data").value = estado.data;
   $("#sem_km").checked = estado.sem_km === "1";
   $("#so_foto").checked = estado.so_foto === "1";
   if (document.activeElement !== $("#qTopo")) $("#qTopo").value = estado.q;
@@ -89,7 +90,7 @@ function ligar() {
   $("#vGrade").addEventListener("click", () => vista(false));
   $("#vLista").addEventListener("click", () => vista(true));
   vista(localStorage.getItem("vista") === "lista");
-  $("#dias").addEventListener("change", e => { estado.dias = e.target.value; muda(); });
+  $("#f-data").addEventListener("change", e => { estado.data = e.target.value; muda(); });
   $("#ordem").addEventListener("change", e => { estado.ordem = e.target.value; $("#ordemMob").value = estado.ordem; muda(); });
   $("#sem_km").addEventListener("change", e => { estado.sem_km = e.target.checked ? "1" : "0"; muda(); });
   $("#so_foto").addEventListener("change", e => { estado.so_foto = e.target.checked ? "1" : ""; muda(); });
@@ -215,7 +216,37 @@ async function carregarFacetas(g) {
   opcoes("#f-uf", ufs, estado.uf, "", true);
   $("#f-cidade").hidden = !estado.uf.length;
   if (f.cidade) opcoes("#f-cidade", f.cidade.filter(x => x.v !== "(vazio)").sort((a, b) => a.v.localeCompare(b.v, "pt-BR")), estado.cidade, "Todas as cidades");
+  opcoesData(f.data || []);
   opcoes("#f-marca", f.marca.filter(x => x.v !== "(vazio)").sort((a, b) => a.v.localeCompare(b.v)), estado.marca, "Todas as marcas");
+}
+
+// filtro de data: valores "2026-12-12" (dia exato), "ate15" (de hoje até daqui a 15 dias), "mais90", "sem"
+function diaISO(soma) {
+  const d = new Date(); d.setDate(d.getDate() + soma);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function rotuloData(v) {
+  let m;
+  if (v === "sem") return "sem data (em breve)";
+  if ((m = /^ate(\d+)$/.exec(v))) return `até ${m[1]} dias`;
+  if ((m = /^mais(\d+)$/.exec(v))) return `mais de ${m[1]} dias`;
+  if ((m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v))) {
+    const dt = `${m[3]}/${m[2]}/${m[1]}`;
+    if (v === diaISO(0)) return `Hoje, ${dt}`;
+    if (v === diaISO(1)) return `Amanhã, ${dt}`;
+    const sem = new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+    return `${sem.charAt(0).toUpperCase() + sem.slice(1)}, ${dt}`;
+  }
+  return v;
+}
+function opcoesData(lista) {
+  const itens = lista.slice();
+  if (estado.data && !itens.some(x => x.v === estado.data)) itens.unshift({ v: estado.data, n: 0 });
+  const dias = itens.filter(x => /^\d/.test(x.v)), resto = itens.filter(x => !/^\d/.test(x.v));
+  const opt = x => `<option value="${esc(x.v)}"${x.v === estado.data ? " selected" : ""}>${esc(rotuloData(x.v))} (${num(x.n)})</option>`;
+  $("#f-data").innerHTML = `<option value="">Qualquer data</option>` +
+    (dias.length ? `<optgroup label="Por dia">${dias.map(opt).join("")}</optgroup>` : "") +
+    `<optgroup label="Por período">${resto.map(opt).join("")}</optgroup>`;
 }
 
 // ---------------------------------------------------------------- lista
@@ -223,8 +254,10 @@ function filtrosAtivos() {
   const out = [];
   for (const k of MULTI) for (const v of estado[k]) out.push([k, v, v]);
   const rot = { q: "busca", cidade: "", marca: "", modelo: "modelo", preco_min: "preço ≥", preco_max: "preço ≤", ano_min: "ano ≥",
-    ano_max: "ano ≤", km_min: "km ≥", km_max: "km ≤", dias: "encerra em ≤ dias:" };
+    ano_max: "ano ≤", km_min: "km ≥", km_max: "km ≤" };
   for (const [k, r] of Object.entries(rot)) if (estado[k]) out.push([k, "", `${r} ${estado[k]}`.trim()]);
+  if (estado.dias) out.push(["dias", "", estado.dias === "1" ? "encerra em 24 h" : `encerra em até ${estado.dias} dias`]);
+  if (estado.data) out.push(["data", "", "leilão: " + rotuloData(estado.data)]);
   if (estado.fav === "1") out.push(["fav", "", "♥ só favoritos"]);
   if (estado.so_foto === "1") out.push(["so_foto", "", "só com foto"]);
   if (estado.sem_km === "0") out.push(["sem_km", "", "só com km informado"]);

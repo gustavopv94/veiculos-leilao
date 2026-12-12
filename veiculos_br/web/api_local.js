@@ -195,7 +195,10 @@ function filtro(p, ignorar = "") {
   const agora = new Date().toISOString().slice(0, 19), lim = dias != null ? new Date(Date.now() + dias * 864e5).toISOString().slice(0, 19) : null;
   const soFav = f.fav === "1", soLemb = f.lembrar === "1", soFoto = f.so_foto === "1", comKm = f.com_km === "1";
   // os dados só mudam na coleta: leilões de dias anteriores são escondidos aqui (exceto nos favoritos)
-  const d = new Date(), hoje = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const hoje = diaISO(0);
+  const fd = ignorar === "data" ? "" : (f.data || ""), mAte = /^ate(\d+)$/.exec(fd), mMais = /^mais(\d+)$/.exec(fd);
+  const limAte = mAte ? diaISO(+mAte[1]) : "", limMais = mMais ? diaISO(+mMais[1]) : "";
+  const diaExato = /^\d{4}-\d{2}-\d{2}$/.test(fd) ? fd : "";
   return o => {
     if (!soFav && o.data_ref && o.data_ref < hoje) return false;
     for (const k in multi) if (!multi[k].has(o[k] ?? "")) return false;
@@ -212,9 +215,34 @@ function filtro(p, ignorar = "") {
     if (pMin != null && !(o.preco_ref != null && o.preco_ref >= pMin)) return false;
     if (pMax != null && !(o.preco_ref != null && o.preco_ref <= pMax)) return false;
     if (lim && !(o.data_ref && o.data_ref >= agora && o.data_ref <= lim)) return false;
+    if (fd) {
+      const dia = (o.data_ref || "").slice(0, 10);
+      if (fd === "sem" && dia) return false;
+      if (mAte && !(dia && dia >= hoje && dia <= limAte)) return false;
+      if (mMais && !(dia > limMais)) return false;
+      if (diaExato && dia !== diaExato) return false;
+    }
     if (soFoto && !o.foto) return false;
     return true;
   };
+}
+// filtro de data: as datas de hoje e dos 6 dias seguintes; depois, faixas "até N dias" (iguais ao banco.py)
+const DATA_DIAS = 7, DATA_FAIXAS = [15, 30, 60, 90];
+function diaISO(soma) {  // data local (Brasília para quem está no Brasil) daqui a `soma` dias
+  const d = new Date(); d.setDate(d.getDate() + soma);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function opcoesData(lotes) {
+  const porDia = new Map();
+  for (const o of lotes) { const d = (o.data_ref || "").slice(0, 10); porDia.set(d, (porDia.get(d) || 0) + 1); }
+  const hoje = diaISO(0), out = [];
+  for (let i = 0; i < DATA_DIAS; i++) { const d = diaISO(i); if (porDia.get(d)) out.push({ v: d, n: porDia.get(d) }); }
+  const soma = ok => [...porDia].reduce((t, [d, n]) => t + (ok(d) ? n : 0), 0);
+  for (const n of DATA_FAIXAS) { const lim = diaISO(n); out.push({ v: "ate" + n, n: soma(d => d && d >= hoje && d <= lim) }); }
+  const ult = DATA_FAIXAS[DATA_FAIXAS.length - 1], limU = diaISO(ult);
+  out.push({ v: "mais" + ult, n: soma(d => d > limU) });
+  out.push({ v: "sem", n: porDia.get("") || 0 });
+  return out;
 }
 function base(p) { return p.get("fav") === "1" ? LOTES.concat(favoritosComoLotes()) : LOTES; }
 function buscar(p) {
@@ -229,6 +257,7 @@ function facetas(p) {
     for (const o of base(p).filter(filtro(p, k))) { const v = o[k] || "(vazio)"; cont.set(v, (cont.get(v) || 0) + 1); }
     out[k] = [...cont].map(([v, n]) => ({ v, n })).sort((a, b) => b.n - a.n).slice(0, k === "marca" || k === "cidade" ? 400 : 100);
   }
+  out.data = opcoesData(base(p).filter(filtro(p, "data")));
   const sel = base(p).filter(filtro(p));
   const anos = sel.map(o => o.ano_modelo ?? o.ano_fab).filter(v => v != null);
   out.faixas = { a0: anos.length ? Math.min(...anos) : null, a1: anos.length ? Math.max(...anos) : null };

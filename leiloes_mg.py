@@ -596,7 +596,7 @@ class Fonte:
             return
         alvo = lotes[: self.cfg.max_detalhes] if self.cfg.max_detalhes else lotes
         log.info("[%s] abrindo a página de %d lotes para pegar os detalhes...", self.nome, len(alvo))
-        falhas, feitos, t0 = 0, 0, time.time()
+        falhas, feitos, t0, motivo = 0, 0, time.time(), ""
         with ThreadPoolExecutor(max_workers=max(1, self.cfg.workers)) as ex:
             futuros = {ex.submit(func, l): l for l in alvo}
             for fut in as_completed(futuros):
@@ -605,11 +605,12 @@ class Fonte:
                     fut.result()
                 except Exception as e:  # noqa: BLE001
                     falhas += 1
+                    motivo = motivo or str(e)[:120]
                     log.debug("[%s] detalhe falhou (%s): %s", self.nome, futuros[fut].link, e)
                 if feitos % 100 == 0 or feitos == len(alvo):
                     log.info("[%s] detalhes: %d/%d (%.0fs)", self.nome, feitos, len(alvo), time.time() - t0)
         if falhas:
-            self.avisos.append(f"{falhas} de {len(alvo)} páginas de detalhe não puderam ser lidas")
+            self.avisos.append(f"{falhas} de {len(alvo)} páginas de detalhe não puderam ser lidas ({motivo})")
 
 
 # ======================================================================================
