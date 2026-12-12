@@ -496,11 +496,19 @@ button.pill:hover, .pill.on { background: rgba(255,255,255,.13); }
 .tag-tipo { background: var(--chip); color: var(--mut); }
 .preco { font-size: 21px; font-weight: 800; padding-top: 4px; }
 .preco small { font-size: 12.5px; margin-bottom: 1px; }
-.card-bts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 4px; }
-.card-bts .ver { margin: 0; padding: 10px 12px; font-size: 14px; border-radius: 9px; }
-.card-bts .ver .ic { width: 18px; height: 18px; }
-.card-bts .site { padding: 9px 11px; font-size: 13px; border-radius: 9px; gap: 6px; }
-.card-bts .site .ic { width: 16px; height: 16px; }
+.corpo { container-type: inline-size; }  /* os botões se ajustam à largura do cartão, não da tela */
+.card-bts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 8px; margin-top: 4px; }
+.card-bts > * { white-space: nowrap; min-height: 40px; min-width: 0; overflow: hidden; }
+.card-bts .ver { margin: 0; padding: 9px 12px; font-size: 14px; border-radius: 9px; }
+.card-bts .ver .ic { width: 18px; height: 18px; flex: none; }
+.card-bts .site { padding: 9px 12px; font-size: 14px; border-radius: 9px; gap: 7px; }
+.card-bts .site .ic { width: 17px; height: 17px; flex: none; }
+/* cartão estreito: "Abrir site" vira só o ícone e "Ver detalhes" fica com o resto */
+@container (max-width: 250px) {
+  .card-bts { grid-template-columns: minmax(0, 1fr) 44px; }
+  .card-bts .site { padding: 0; }
+  .card-bts .site span { display: none; }
+}
 .fonte { display: none; }
 
 /* modo lista */
@@ -556,6 +564,17 @@ button.pill:hover, .pill.on { background: rgba(255,255,255,.13); }
   .menu-it .ic { display: none; }
   .hero-tx { max-width: 100%; }
   .hero-arte { opacity: .25; }
+}
+
+/* telas grandes: o conteúdo acompanha a largura (mais colunas de cartões, sem sobrar faixas vazias) */
+@media (min-width: 1600px) {
+  .topo-in, .layout { max-width: 1720px; }
+  .grade { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+}
+@media (min-width: 2000px) {
+  .topo-in, .layout { max-width: 2200px; }
+  .grade { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 20px; }
+  .grade.lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* ------------------------------------------------------------- responsivo */
